@@ -12,6 +12,7 @@ import {
   Award,
   Copy,
   Check,
+  Loader2,
 } from "lucide-react";
 import { formatDate, formatDateTime, isOverdue } from "@/lib/utils";
 
@@ -60,7 +61,7 @@ export function ReportsClient({
   const [deptFilter, setDeptFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [banner, setBanner] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const [sendingTarget, setSendingTarget] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
@@ -97,7 +98,8 @@ export function ReportsClient({
     trainingId?: string;
     assignmentId?: string;
   }) {
-    setSending(true);
+    const key = payload.assignmentId || "all";
+    setSendingTarget(key);
     setBanner(null);
     try {
       const res = await fetch("/api/admin/reminders", {
@@ -112,7 +114,7 @@ export function ReportsClient({
         );
       }
     } finally {
-      setSending(false);
+      setSendingTarget(null);
     }
   }
 
@@ -138,7 +140,7 @@ export function ReportsClient({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={sending}
+            disabled={sendingTarget !== null}
             onClick={() =>
               sendReminder(
                 trainingFilter ? { trainingId: trainingFilter } : {}
@@ -146,8 +148,12 @@ export function ReportsClient({
             }
             className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
           >
-            <BellRing className="h-4 w-4" />
-            Remind All Pending
+            {sendingTarget === "all" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <BellRing className="h-4 w-4" />
+            )}
+            {sendingTarget === "all" ? "Sending Reminders..." : "Remind All Pending"}
           </button>
           <a
             href={buildExportUrl()}
@@ -356,14 +362,18 @@ export function ReportsClient({
                             ) : (
                               <button
                                 type="button"
-                                disabled={sending}
+                                disabled={sendingTarget !== null}
                                 onClick={() =>
                                   sendReminder({ assignmentId: a.id })
                                 }
-                                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
                               >
-                                <BellRing className="h-3.5 w-3.5" />
-                                Remind
+                                {sendingTarget === a.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <BellRing className="h-3.5 w-3.5" />
+                                )}
+                                {sendingTarget === a.id ? "Sending..." : "Remind"}
                               </button>
                             )}
                           </td>

@@ -74,6 +74,7 @@ export function EmployeesManagerClient({
     Array<{ email: string; inviteUrl?: string; message?: string }>
   >([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
 
   async function reloadData() {
     const [uRes, iRes] = await Promise.all([
@@ -172,27 +173,42 @@ export function EmployeesManagerClient({
   }
 
   async function handleResend(inviteId: string) {
-    const res = await fetch(`/api/invites/${inviteId}`, { method: "POST" });
-    if (res.ok) {
-      await reloadData();
+    setBusyActionId(`resend-${inviteId}`);
+    try {
+      const res = await fetch(`/api/invites/${inviteId}`, { method: "POST" });
+      if (res.ok) {
+        await reloadData();
+      }
+    } finally {
+      setBusyActionId(null);
     }
   }
 
   async function handleRevoke(inviteId: string) {
-    const res = await fetch(`/api/invites/${inviteId}`, { method: "DELETE" });
-    if (res.ok) {
-      await reloadData();
+    setBusyActionId(`revoke-${inviteId}`);
+    try {
+      const res = await fetch(`/api/invites/${inviteId}`, { method: "DELETE" });
+      if (res.ok) {
+        await reloadData();
+      }
+    } finally {
+      setBusyActionId(null);
     }
   }
 
   async function toggleUserActive(user: EmployeeSummaryRow) {
-    const res = await fetch("/api/admin/employees", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: user.id, isActive: !user.isActive }),
-    });
-    if (res.ok) {
-      await reloadData();
+    setBusyActionId(`toggle-${user.id}`);
+    try {
+      const res = await fetch("/api/admin/employees", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, isActive: !user.isActive }),
+      });
+      if (res.ok) {
+        await reloadData();
+      }
+    } finally {
+      setBusyActionId(null);
     }
   }
 
@@ -467,10 +483,16 @@ export function EmployeesManagerClient({
                     <td className="px-6 py-3.5 text-right">
                       <button
                         type="button"
+                        disabled={busyActionId === `toggle-${u.id}`}
                         onClick={() => toggleUserActive(u)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
                       >
-                        {u.isActive ? (
+                        {busyActionId === `toggle-${u.id}` ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Updating...
+                          </>
+                        ) : u.isActive ? (
                           <>
                             <UserX className="h-3.5 w-3.5 text-red-500" />
                             Deactivate
@@ -559,20 +581,32 @@ export function EmployeesManagerClient({
                           {inv.status !== "ACCEPTED" && (
                             <button
                               type="button"
+                              disabled={busyActionId === `resend-${inv.id}`}
                               onClick={() => handleResend(inv.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
                             >
-                              <RefreshCw className="h-3.5 w-3.5" />
-                              Resend
+                              {busyActionId === `resend-${inv.id}` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <RefreshCw className="h-3.5 w-3.5" />
+                              )}
+                              {busyActionId === `resend-${inv.id}`
+                                ? "Sending..."
+                                : "Resend"}
                             </button>
                           )}
                           {inv.status === "PENDING" && (
                             <button
                               type="button"
+                              disabled={busyActionId === `revoke-${inv.id}`}
                               onClick={() => handleRevoke(inv.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60 cursor-pointer"
                             >
-                              <Ban className="h-3.5 w-3.5" />
+                              {busyActionId === `revoke-${inv.id}` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Ban className="h-3.5 w-3.5" />
+                              )}
                               Revoke
                             </button>
                           )}

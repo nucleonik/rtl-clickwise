@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -9,6 +10,7 @@ import {
   BarChart3,
   LogOut,
   GraduationCap,
+  Loader2,
 } from "lucide-react";
 
 const ORG_NAME =
@@ -27,11 +29,17 @@ export function PortalNav({ user }: PortalNavProps) {
   const pathname = usePathname();
   const router = useRouter();
   const isAdmin = user.role === "ADMIN";
+  const [signingOut, setSigningOut] = useState(false);
 
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   const adminLinks = [
@@ -115,11 +123,16 @@ export function PortalNav({ user }: PortalNavProps) {
           </div>
           <button
             type="button"
+            disabled={signingOut}
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-200 disabled:opacity-60 transition cursor-pointer"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
+            {signingOut ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <LogOut className="h-3.5 w-3.5" />
+            )}
+            {signingOut ? "Signing Out..." : "Sign Out"}
           </button>
         </div>
       </div>
