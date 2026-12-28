@@ -1,0 +1,159 @@
+// Prisma Schema — compatible with SQLite (local dev) and PostgreSQL (production).
+// To switch to PostgreSQL in production:
+//   1. Change `provider = "sqlite"` to `provider = "postgresql"`
+//   2. Set DATABASE_URL to your PostgreSQL connection string (Neon, Supabase, RDS, etc.)
+//   3. Run `npx prisma db push` (or `npx prisma migrate deploy`)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("EMPLOYEE") // "ADMIN" | "EMPLOYEE"
+  department   String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assignments      TrainingAssignment[]
+  createdTrainings Training[]           @relation("CreatedByAdmin")
+  sentInvites      Invitation[]         @relation("InvitedByAdmin")
+}
+
+model Invitation {
+  id          String    @id @default(cuid())
+  email       String
+  name        String?
+  department  String?
+  role        String    @default("EMPLOYEE") // "ADMIN" | "EMPLOYEE"
+  tokenHash   String    @unique
+  inviteUrl   String?   // Stored only in local/console mode or redacted in prod if desired
+  status      String    @default("PENDING") // "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED"
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  invitedById String
+  invitedBy   User      @relation("InvitedByAdmin", fields: [invitedById], references: [id])
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
+  @@index([status])
+}
+
+model Training {
+  id                  String    @id @default(cuid())
+  title               String
+  description         String
+  category            String    @default("General Security")
+  youtubeUrl          String
+  youtubeVideoId      String
+  durationSeconds     Int       @default(300)
+  passingScorePercent Int       @default(80)
+  maxAttempts         Int?      // null = unlimited retries
+  pauseOnTabBlur      Boolean   @default(true)
+  allowRewind         Boolean   @default(false) // false = strictly Play/Pause only
+  shuffleQuestions    Boolean   @default(true)
+  status              String    @default("DRAFT") // "DRAFT" | "PUBLISHED" | "ARCHIVED"
+  publishedAt         DateTime?
+  defaultDueDate      DateTime?
+  createdById         String
+  createdBy           User      @relation("CreatedByAdmin", fields: [createdById], references: [id])
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  questions   Question[]
+  assignments TrainingAssignment[]
+
+  @@index([status])
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  trainingId  String
+  training    Training @relation(fields: [trainingId], references: [id], onDelete: Cascade)
+  orderIndex  Int
+  prompt      String
+  explanation String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  options QuestionOption[]
+
+  @@index([trainingId, orderIndex])
+}
+
+model QuestionOption {
+  id         String   @id @default(cuid())
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  orderIndex Int
+  text       String
+  isCorrect  Boolean  @default(false)
+
+  @@index([questionId, orderIndex])
+}
+
+model TrainingAssignment {
+  id                     String    @id @default(cuid())
+  userId                 String
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainingId             String
+  training               Training  @relation(fields: [trainingId], references: [id], onDelete: Cascade)
+  status                 String    @default("NOT_STARTED") // "NOT_STARTED" | "WATCHING" | "QUIZ_PENDING" | "COMPLETED"
+  dueDate                DateTime?
+  assignedAt             DateTime  @default(now())
+
+  // Video watch tracking & anti-cheat verification
+  maxWatchedSecond       Int       @default(0)
+  verifiedWatchedSeconds Int       @default(0)
+  detectedDurationSec    Int?
+  lastHeartbeatAt        DateTime?
+  videoCompletedAt       DateTime?
+
+  // Quiz & completion tracking
+  completedAt            DateTime?
+  bestScorePercent       Int?
+  certificateCode        String?   @unique
+
+  attempts QuizAttempt[]
+
+  @@unique([userId, trainingId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+model QuizAttempt {
+  id             String             @id @default(cuid())
+  assignmentId   String
+  assignment     TrainingAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  attemptNumber  Int
+  scorePercent   Int
+  correctCount   Int
+  totalQuestions Int
+  passed         Boolean
+  answersJson    String             // JSON snapshot of prompts, chosen answers, and correctness
+  submittedAt    DateTime           @default(now())
+
+  @@index([assignmentId])
+}
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  recipient String
+  subject   String
+  type      String   // "INVITE" | "TRAINING_ASSIGNED" | "REMINDER"
+  status    String   // "SENT" | "FAILED" | "LOGGED_DEV"
+  preview   String?  // Stores action link / summary for dev testing
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
