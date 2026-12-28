@@ -15,46 +15,38 @@ import { formatDate, isOverdue } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
-  const [
-    employees,
-    pendingInvitesCount,
-    trainings,
-    assignments,
-    recentCompletions,
-  ] = await Promise.all([
-    prisma.user.findMany({
-      where: { role: "EMPLOYEE" },
-      select: { id: true, department: true, isActive: true },
-    }),
-    prisma.invitation.count({
-      where: { status: "PENDING", expiresAt: { gt: new Date() } },
-    }),
-    prisma.training.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        _count: { select: { questions: true } },
-        assignments: {
-          select: { status: true, dueDate: true, bestScorePercent: true },
+  const [activeEmployees, pendingInvitesCount, trainings, assignments] =
+    await Promise.all([
+      prisma.user.count({
+        where: { role: "EMPLOYEE", isActive: true },
+      }),
+      prisma.invitation.count({
+        where: { status: "PENDING", expiresAt: { gt: new Date() } },
+      }),
+      prisma.training.findMany({
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          title: true,
+          category: true,
+          status: true,
+          _count: { select: { questions: true } },
         },
-      },
-    }),
-    prisma.trainingAssignment.findMany({
-      include: {
-        user: { select: { department: true } },
-      },
-    }),
-    prisma.trainingAssignment.findMany({
-      where: { status: "COMPLETED" },
-      orderBy: { completedAt: "desc" },
-      take: 6,
-      include: {
-        user: { select: { name: true, email: true, department: true } },
-        training: { select: { title: true } },
-      },
-    }),
-  ]);
+      }),
+      prisma.trainingAssignment.findMany({
+        select: {
+          id: true,
+          trainingId: true,
+          status: true,
+          dueDate: true,
+          bestScorePercent: true,
+          completedAt: true,
+          user: { select: { name: true, email: true, department: true } },
+          training: { select: { title: true } },
+        },
+      }),
+    ]);
 
-  const activeEmployees = employees.filter((e) => e.isActive).length;
   const totalAssignments = assignments.length;
   const completedAssignments = assignments.filter(
     (a) => a.status === "COMPLETED"
@@ -77,6 +69,29 @@ export default async function AdminOverviewPage() {
             scored.length
         )
       : null;
+
+  // Group assignment counts per training in memory (avoids duplicate table scan)
+  const trainingStatsMap = new Map<
+    string,
+    { total: number; completed: number }
+  >();
+  for (const a of assignments) {
+    const entry = trainingStatsMap.get(a.trainingId) || {
+      total: 0,
+      completed: 0,
+    };
+    entry.total++;
+    if (a.status === "COMPLETED") entry.completed++;
+    trainingStatsMap.set(a.trainingId, entry);
+  }
+
+  const recentCompletions = assignments
+    .filter((a) => a.status === "COMPLETED" && a.completedAt)
+    .sort(
+      (a, b) =>
+        (b.completedAt?.getTime() || 0) - (a.completedAt?.getTime() || 0)
+    )
+    .slice(0, 6);
 
   // Department compliance aggregation
   const deptMap = new Map<string, { total: number; completed: number }>();
@@ -234,10 +249,12 @@ export default async function AdminOverviewPage() {
           ) : (
             <div className="space-y-4">
               {trainings.slice(0, 6).map((t) => {
-                const total = t.assignments.length;
-                const done = t.assignments.filter(
-                  (a) => a.status === "COMPLETED"
-                ).length;
+                const tStats = trainingStatsMap.get(t.id) || {
+                  total: 0,
+                  completed: 0,
+                };
+                const total = tStats.total;
+                const done = tStats.completed;
                 const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
                 return (

@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: `${orgName} — Security Awareness Training`,
   description:
     "Organization security awareness training portal with video verification, MCQ assessments, and compliance reporting.",
+  icons: {
+    icon: "/logo.png",
+  },
 };
 
 export default function RootLayout({

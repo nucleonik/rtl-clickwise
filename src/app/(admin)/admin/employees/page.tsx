@@ -9,19 +9,37 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminEmployeesPage() {
-  await prisma.invitation.updateMany({
-    where: { status: "PENDING", expiresAt: { lt: new Date() } },
-    data: { status: "EXPIRED" },
-  });
-
+  const now = new Date();
   const [users, invitations] = await Promise.all([
     prisma.user.findMany({
       orderBy: { createdAt: "desc" },
-      include: { assignments: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        department: true,
+        isActive: true,
+        createdAt: true,
+        assignments: {
+          select: { status: true, dueDate: true, bestScorePercent: true },
+        },
+      },
     }),
     prisma.invitation.findMany({
       orderBy: { createdAt: "desc" },
       take: 100,
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        department: true,
+        role: true,
+        status: true,
+        inviteUrl: true,
+        expiresAt: true,
+        createdAt: true,
+      },
     }),
   ]);
 
@@ -68,7 +86,7 @@ export default async function AdminEmployeesPage() {
     name: i.name,
     department: i.department,
     role: i.role,
-    status: i.status,
+    status: i.status === "PENDING" && i.expiresAt < now ? "EXPIRED" : i.status,
     inviteUrl: i.inviteUrl,
     expiresAt: i.expiresAt.toISOString(),
     createdAt: i.createdAt.toISOString(),

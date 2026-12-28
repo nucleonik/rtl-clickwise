@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { prisma } from "./db";
@@ -21,7 +22,7 @@ export interface SessionPayload {
 }
 
 export async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 12);
+  return bcrypt.hash(password, 10);
 }
 
 export async function verifyPassword(
@@ -96,7 +97,7 @@ export async function clearSessionCookie(): Promise<void> {
   });
 }
 
-export async function getCurrentUser() {
+export const getCurrentUser = cache(async () => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
@@ -119,7 +120,7 @@ export async function getCurrentUser() {
 
   if (!user || !user.isActive) return null;
   return user;
-}
+});
 
 export async function requireUser() {
   const user = await getCurrentUser();

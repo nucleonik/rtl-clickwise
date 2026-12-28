@@ -8,7 +8,7 @@ async function main() {
   const adminPassword = process.env.SEED_ADMIN_PASSWORD || "AdminPassword123!";
   const adminName = process.env.SEED_ADMIN_NAME || "Security Administrator";
 
-  const adminHash = await bcrypt.hash(adminPassword, 12);
+  const adminHash = await bcrypt.hash(adminPassword, 10);
 
   const admin = await prisma.user.upsert({
     where: { email: adminEmail },
@@ -25,7 +25,7 @@ async function main() {
 
   // Optional demo employee so admin & employee portals can be explored right away
   const demoEmployeeEmail = "employee@company.com";
-  const demoEmployeeHash = await bcrypt.hash("Employee123!", 12);
+  const demoEmployeeHash = await bcrypt.hash("Employee123!", 10);
   const demoEmployee = await prisma.user.upsert({
     where: { email: demoEmployeeEmail },
     update: {},

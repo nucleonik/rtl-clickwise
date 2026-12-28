@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { setSessionCookie, verifyPassword } from "@/lib/auth";
+import { hashPassword, setSessionCookie, verifyPassword } from "@/lib/auth";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address."),
@@ -45,6 +45,18 @@ export async function POST(request: NextRequest) {
         { error: "Invalid email or password." },
         { status: 401 }
       );
+    }
+
+    // Upgrade slower legacy cost-12 hashes to cost-10 so future logins are 4x faster
+    if (
+      user.passwordHash.startsWith("$2a$12$") ||
+      user.passwordHash.startsWith("$2b$12$")
+    ) {
+      const fasterHash = await hashPassword(parsed.data.password);
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash: fasterHash },
+      });
     }
 
     const role = user.role === "ADMIN" ? "ADMIN" : "EMPLOYEE";
