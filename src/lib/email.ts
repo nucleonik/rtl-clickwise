@@ -17,7 +17,8 @@ export function getAppUrl(): string {
 }
 
 export function getOrgName(): string {
-  return process.env.NEXT_PUBLIC_ORG_NAME || "RTLShield";
+  const raw = process.env.NEXT_PUBLIC_ORG_NAME || "RTL Shield";
+  return raw.replace(/RTL\s*ClickWise/gi, "RTL Shield");
 }
 
 export async function sendEmail(input: SendEmailInput): Promise<{
@@ -26,8 +27,9 @@ export async function sendEmail(input: SendEmailInput): Promise<{
   error?: string;
 }> {
   const provider = (process.env.EMAIL_PROVIDER || "console").toLowerCase();
-  const from =
+  const rawFrom =
     process.env.EMAIL_FROM || `${getOrgName()} <security@company.com>`;
+  const from = rawFrom.replace(/RTL\s*ClickWise/gi, "RTL Shield");
 
   try {
     if (provider === "resend") {
