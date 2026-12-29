@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import {
+  createAssignment,
+  getAssignmentById,
+  getTrainingById,
+  listUsers,
+  makeAssignmentId,
+  updateAssignment,
+  updateTraining,
+} from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
 import { getAppUrl, sendTrainingAssignedEmail } from "@/lib/email";
 
@@ -31,13 +39,7 @@ export async function POST(
       );
     }
 
-    const training = await prisma.training.findUnique({
-      where: { id },
-      include: {
-        questions: { include: { options: true } },
-      },
-    });
-
+    const training = await getTrainingById(id);
     if (!training) {
       return NextResponse.json(
         { error: "Training not found." },
@@ -57,48 +59,39 @@ export async function POST(
 
     const dueDate = parsed.data.dueDate
       ? new Date(parsed.data.dueDate)
-      : training.defaultDueDate;
+      : training.defaultDueDate
+      ? new Date(training.defaultDueDate)
+      : null;
+    const dueIso = dueDate ? dueDate.toISOString() : null;
 
-    // Mark training as published
-    await prisma.training.update({
-      where: { id },
-      data: {
-        status: "PUBLISHED",
-        publishedAt: training.publishedAt || new Date(),
-        defaultDueDate: dueDate,
-      },
+    await updateTraining(id, {
+      status: "PUBLISHED",
+      publishedAt: training.publishedAt || new Date().toISOString(),
+      defaultDueDate: dueIso,
     });
 
-    // Resolve target employees
-    let targetUsers: Array<{ id: string; email: string; name: string }> = [];
+    const allUsers = await listUsers();
+    const activeUsers = allUsers.filter((u) => u.isActive);
+
+    let targetUsers = activeUsers;
     if (parsed.data.audience === "ALL_EMPLOYEES") {
-      targetUsers = await prisma.user.findMany({
-        where: { isActive: true, role: "EMPLOYEE" },
-        select: { id: true, email: true, name: true },
-      });
+      targetUsers = activeUsers.filter((u) => u.role === "EMPLOYEE");
     } else if (
       parsed.data.audience === "DEPARTMENTS" &&
       parsed.data.departments?.length
     ) {
-      targetUsers = await prisma.user.findMany({
-        where: {
-          isActive: true,
-          role: "EMPLOYEE",
-          department: { in: parsed.data.departments },
-        },
-        select: { id: true, email: true, name: true },
-      });
+      const deptSet = new Set(parsed.data.departments);
+      targetUsers = activeUsers.filter(
+        (u) => u.role === "EMPLOYEE" && u.department && deptSet.has(u.department)
+      );
     } else if (
       parsed.data.audience === "SPECIFIC_USERS" &&
       parsed.data.userIds?.length
     ) {
-      targetUsers = await prisma.user.findMany({
-        where: {
-          isActive: true,
-          id: { in: parsed.data.userIds },
-        },
-        select: { id: true, email: true, name: true },
-      });
+      const idSet = new Set(parsed.data.userIds);
+      targetUsers = activeUsers.filter((u) => idSet.has(u.id));
+    } else {
+      targetUsers = [];
     }
 
     const appUrl = getAppUrl();
@@ -106,33 +99,20 @@ export async function POST(
     let emailsSent = 0;
 
     for (const user of targetUsers) {
-      const existing = await prisma.trainingAssignment.findUnique({
-        where: { userId_trainingId: { userId: user.id, trainingId: id } },
-      });
-
-      let assignmentId: string;
+      const assignmentId = makeAssignmentId(user.id, id);
+      const existing = await getAssignmentById(assignmentId);
       let isNew = false;
 
       if (!existing) {
-        const created = await prisma.trainingAssignment.create({
-          data: {
-            userId: user.id,
-            trainingId: id,
-            status: "NOT_STARTED",
-            dueDate,
-          },
+        await createAssignment({
+          userId: user.id,
+          trainingId: id,
+          dueDate: dueIso,
         });
-        assignmentId = created.id;
         newlyAssigned++;
         isNew = true;
-      } else {
-        assignmentId = existing.id;
-        if (dueDate && existing.status !== "COMPLETED") {
-          await prisma.trainingAssignment.update({
-            where: { id: existing.id },
-            data: { dueDate },
-          });
-        }
+      } else if (dueIso && existing.status !== "COMPLETED") {
+        await updateAssignment(existing.id, { dueDate: dueIso });
       }
 
       if (parsed.data.sendEmail && (isNew || existing?.status !== "COMPLETED")) {

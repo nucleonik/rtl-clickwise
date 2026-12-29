@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import {
+  createInvitation,
+  getUserByEmail,
+  listInvitations,
+  listUsers,
+  revokePendingInvitesForEmail,
+} from "@/lib/store";
 import { generateInviteToken, requireAdmin } from "@/lib/auth";
 import { getAppUrl, sendInviteEmail } from "@/lib/email";
 
@@ -19,23 +25,29 @@ export async function GET() {
   try {
     await requireAdmin();
 
-    // Mark expired pending invites
-    await prisma.invitation.updateMany({
-      where: {
-        status: "PENDING",
-        expiresAt: { lt: new Date() },
-      },
-      data: { status: "EXPIRED" },
+    const nowIso = new Date().toISOString();
+    const [invitations, users] = await Promise.all([
+      listInvitations(200),
+      listUsers(),
+    ]);
+
+    const userMap = new Map(users.map((u) => [u.id, u]));
+
+    const formatted = invitations.map((inv) => {
+      const inviter = userMap.get(inv.invitedById);
+      return {
+        ...inv,
+        status:
+          inv.status === "PENDING" && inv.expiresAt < nowIso
+            ? "EXPIRED"
+            : inv.status,
+        invitedBy: inviter
+          ? { name: inviter.name, email: inviter.email }
+          : null,
+      };
     });
 
-    const invitations = await prisma.invitation.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        invitedBy: { select: { name: true, email: true } },
-      },
-    });
-
-    return NextResponse.json({ invitations });
+    return NextResponse.json({ invitations: formatted });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
     if (msg === "UNAUTHORIZED")
@@ -71,9 +83,7 @@ export async function POST(request: NextRequest) {
     for (const item of items) {
       const normalizedEmail = item.email.trim().toLowerCase();
 
-      const existingUser = await prisma.user.findUnique({
-        where: { email: normalizedEmail },
-      });
+      const existingUser = await getUserByEmail(normalizedEmail);
       if (existingUser) {
         results.push({
           email: normalizedEmail,
@@ -83,11 +93,7 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
-      // Revoke any previous pending invites for this email so only latest link works
-      await prisma.invitation.updateMany({
-        where: { email: normalizedEmail, status: "PENDING" },
-        data: { status: "REVOKED" },
-      });
+      await revokePendingInvitesForEmail(normalizedEmail);
 
       const { rawToken, tokenHash } = generateInviteToken();
       const expiresAt = new Date();
@@ -95,21 +101,20 @@ export async function POST(request: NextRequest) {
 
       const inviteUrl = `${appUrl}/invite/${rawToken}`;
 
-      await prisma.invitation.create({
-        data: {
-          email: normalizedEmail,
-          name: item.name || null,
-          department: item.department || null,
-          role: item.role,
-          tokenHash,
-          inviteUrl:
-            (process.env.EMAIL_PROVIDER || "console") === "console"
-              ? inviteUrl
-              : null,
-          status: "PENDING",
-          expiresAt,
-          invitedById: admin.id,
-        },
+      await createInvitation({
+        email: normalizedEmail,
+        name: item.name || null,
+        department: item.department || null,
+        role: item.role,
+        tokenHash,
+        inviteUrl:
+          (process.env.EMAIL_PROVIDER || "console") === "console"
+            ? inviteUrl
+            : null,
+        status: "PENDING",
+        expiresAt: expiresAt.toISOString(),
+        acceptedAt: null,
+        invitedById: admin.id,
       });
 
       const emailRes = await sendInviteEmail({

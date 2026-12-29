@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { getUserByEmail, updateUser } from "@/lib/store";
 import { hashPassword, setSessionCookie, verifyPassword } from "@/lib/auth";
 
 const loginSchema = z.object({
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await getUserByEmail(email);
 
     if (!user) {
       return NextResponse.json(
@@ -53,10 +53,7 @@ export async function POST(request: NextRequest) {
       user.passwordHash.startsWith("$2b$12$")
     ) {
       const fasterHash = await hashPassword(parsed.data.password);
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash: fasterHash },
-      });
+      await updateUser(user.id, { passwordHash: fasterHash });
     }
 
     const role = user.role === "ADMIN" ? "ADMIN" : "EMPLOYEE";

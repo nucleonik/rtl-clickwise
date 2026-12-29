@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { getInvitationById, updateInvitation } from "@/lib/store";
 import { generateInviteToken, requireAdmin } from "@/lib/auth";
 import { getAppUrl, sendInviteEmail } from "@/lib/email";
 
@@ -11,7 +11,7 @@ export async function POST(
     await requireAdmin();
     const { id } = await context.params;
 
-    const existing = await prisma.invitation.findUnique({ where: { id } });
+    const existing = await getInvitationById(id);
     if (!existing) {
       return NextResponse.json(
         { error: "Invitation not found." },
@@ -30,17 +30,14 @@ export async function POST(
     expiresAt.setDate(expiresAt.getDate() + 7);
     const inviteUrl = `${getAppUrl()}/invite/${rawToken}`;
 
-    await prisma.invitation.update({
-      where: { id },
-      data: {
-        tokenHash,
-        status: "PENDING",
-        expiresAt,
-        inviteUrl:
-          (process.env.EMAIL_PROVIDER || "console") === "console"
-            ? inviteUrl
-            : null,
-      },
+    await updateInvitation(id, {
+      tokenHash,
+      status: "PENDING",
+      expiresAt: expiresAt.toISOString(),
+      inviteUrl:
+        (process.env.EMAIL_PROVIDER || "console") === "console"
+          ? inviteUrl
+          : null,
     });
 
     const emailRes = await sendInviteEmail({
@@ -77,11 +74,7 @@ export async function DELETE(
     await requireAdmin();
     const { id } = await context.params;
 
-    await prisma.invitation.update({
-      where: { id },
-      data: { status: "REVOKED" },
-    });
-
+    await updateInvitation(id, { status: "REVOKED" });
     return NextResponse.json({ ok: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";

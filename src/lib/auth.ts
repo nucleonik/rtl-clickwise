@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { prisma } from "./db";
+import { getUserById } from "./store";
 
 export const SESSION_COOKIE_NAME = "sat_session";
 
@@ -105,21 +105,18 @@ export const getCurrentUser = cache(async () => {
   const payload = await verifySessionToken(token);
   if (!payload) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: payload.userId },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      department: true,
-      isActive: true,
-      createdAt: true,
-    },
-  });
+  const user = await getUserById(payload.userId);
 
   if (!user || !user.isActive) return null;
-  return user;
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    department: user.department,
+    isActive: user.isActive,
+    createdAt: user.createdAt,
+  };
 });
 
 export async function requireUser() {

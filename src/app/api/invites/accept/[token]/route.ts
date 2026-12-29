@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import {
+  createAssignment,
+  createUser,
+  getInvitationByTokenHash,
+  getUserByEmail,
+  listTrainings,
+  updateInvitation,
+} from "@/lib/store";
 import { hashPassword, hashToken, setSessionCookie } from "@/lib/auth";
 
 const acceptSchema = z.object({
@@ -20,9 +27,7 @@ export async function GET(
     const { token } = await context.params;
     const tokenHash = hashToken(token);
 
-    const invite = await prisma.invitation.findUnique({
-      where: { tokenHash },
-    });
+    const invite = await getInvitationByTokenHash(tokenHash);
 
     if (!invite) {
       return NextResponse.json(
@@ -45,11 +50,8 @@ export async function GET(
       );
     }
 
-    if (invite.expiresAt < new Date()) {
-      await prisma.invitation.update({
-        where: { id: invite.id },
-        data: { status: "EXPIRED" },
-      });
+    if (new Date(invite.expiresAt) < new Date()) {
+      await updateInvitation(invite.id, { status: "EXPIRED" });
       return NextResponse.json(
         {
           error:
@@ -94,20 +96,20 @@ export async function POST(
       );
     }
 
-    const invite = await prisma.invitation.findUnique({
-      where: { tokenHash },
-    });
+    const invite = await getInvitationByTokenHash(tokenHash);
 
-    if (!invite || invite.status !== "PENDING" || invite.expiresAt < new Date()) {
+    if (
+      !invite ||
+      invite.status !== "PENDING" ||
+      new Date(invite.expiresAt) < new Date()
+    ) {
       return NextResponse.json(
         { error: "This invitation link is invalid or has expired." },
         { status: 400 }
       );
     }
 
-    const existingUser = await prisma.user.findUnique({
-      where: { email: invite.email },
-    });
+    const existingUser = await getUserByEmail(invite.email);
     if (existingUser) {
       return NextResponse.json(
         { error: "An account for this email already exists. Please sign in." },
@@ -117,47 +119,35 @@ export async function POST(
 
     const passwordHash = await hashPassword(parsed.data.password);
 
-    const user = await prisma.$transaction(async (tx) => {
-      const created = await tx.user.create({
-        data: {
-          email: invite.email,
-          name: parsed.data.name,
-          department: parsed.data.department || invite.department || null,
-          role: invite.role,
-          passwordHash,
-          isActive: true,
-        },
-      });
-
-      await tx.invitation.update({
-        where: { id: invite.id },
-        data: {
-          status: "ACCEPTED",
-          acceptedAt: new Date(),
-          inviteUrl: null,
-        },
-      });
-
-      // Auto-assign any active published trainings to newly onboarded employees
-      if (created.role === "EMPLOYEE") {
-        const activeTrainings = await tx.training.findMany({
-          where: { status: "PUBLISHED" },
-          select: { id: true, defaultDueDate: true },
-        });
-        for (const t of activeTrainings) {
-          await tx.trainingAssignment.create({
-            data: {
-              userId: created.id,
-              trainingId: t.id,
-              status: "NOT_STARTED",
-              dueDate: t.defaultDueDate,
-            },
-          });
-        }
-      }
-
-      return created;
+    const user = await createUser({
+      email: invite.email,
+      name: parsed.data.name,
+      department: parsed.data.department || invite.department || null,
+      role: invite.role,
+      passwordHash,
+      isActive: true,
     });
+
+    await updateInvitation(invite.id, {
+      status: "ACCEPTED",
+      acceptedAt: new Date().toISOString(),
+      inviteUrl: null,
+    });
+
+    // Auto-assign any active published trainings to newly onboarded employees
+    if (user.role === "EMPLOYEE") {
+      const trainings = await listTrainings();
+      const published = trainings.filter((t) => t.status === "PUBLISHED");
+      await Promise.all(
+        published.map((t) =>
+          createAssignment({
+            userId: user.id,
+            trainingId: t.id,
+            dueDate: t.defaultDueDate,
+          })
+        )
+      );
+    }
 
     const role = user.role === "ADMIN" ? "ADMIN" : "EMPLOYEE";
     await setSessionCookie({

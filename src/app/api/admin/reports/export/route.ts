@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { listAssignments, listTrainings, listUsers } from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
 import { escapeCsvCell, isOverdue } from "@/lib/utils";
 
@@ -11,26 +11,31 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get("status") || undefined;
     const department = searchParams.get("department") || undefined;
 
-    const assignments = await prisma.trainingAssignment.findMany({
-      where: {
-        ...(trainingId ? { trainingId } : {}),
-        ...(status && status !== "OVERDUE" ? { status } : {}),
-        ...(department ? { user: { department } } : {}),
-      },
-      orderBy: [{ assignedAt: "desc" }],
-      include: {
-        user: { select: { name: true, email: true, department: true } },
-        training: {
-          select: { title: true, category: true, durationSeconds: true },
-        },
-        _count: { select: { attempts: true } },
-      },
-    });
+    const [assignments, users, trainings] = await Promise.all([
+      listAssignments(),
+      listUsers(),
+      listTrainings(),
+    ]);
 
-    const filtered =
-      status === "OVERDUE"
-        ? assignments.filter((a) => isOverdue(a.status, a.dueDate))
-        : assignments;
+    const userMap = new Map(users.map((u) => [u.id, u]));
+    const trainingMap = new Map(trainings.map((t) => [t.id, t]));
+
+    const filtered = assignments
+      .sort((a, b) => b.assignedAt.localeCompare(a.assignedAt))
+      .filter((a) => {
+        const user = userMap.get(a.userId);
+        const training = trainingMap.get(a.trainingId);
+        if (!user || !training) return false;
+        if (trainingId && a.trainingId !== trainingId) return false;
+        if (department && (user.department || "Unassigned") !== department) {
+          return false;
+        }
+        if (status === "OVERDUE") {
+          return isOverdue(a.status, a.dueDate);
+        }
+        if (status && a.status !== status) return false;
+        return true;
+      });
 
     const header = [
       "Employee Name",
@@ -49,23 +54,25 @@ export async function GET(request: NextRequest) {
     ];
 
     const rows = filtered.map((a) => {
-      const dur = a.detectedDurationSec || a.training.durationSeconds || 1;
+      const user = userMap.get(a.userId)!;
+      const training = trainingMap.get(a.trainingId)!;
+      const dur = a.detectedDurationSec || training.durationSeconds || 1;
       const pct = a.videoCompletedAt
         ? 100
         : Math.min(100, Math.round((a.maxWatchedSecond / dur) * 100));
       return [
-        a.user.name,
-        a.user.email,
-        a.user.department || "Unassigned",
-        a.training.title,
-        a.training.category,
+        user.name,
+        user.email,
+        user.department || "Unassigned",
+        training.title,
+        training.category,
         a.status,
         isOverdue(a.status, a.dueDate) ? "YES" : "NO",
         pct,
         a.bestScorePercent ?? "",
-        a._count.attempts,
-        a.dueDate ? a.dueDate.toISOString().split("T")[0] : "",
-        a.completedAt ? a.completedAt.toISOString() : "",
+        a.attempts.length,
+        a.dueDate ? a.dueDate.split("T")[0] : "",
+        a.completedAt || "",
         a.certificateCode || "",
       ]
         .map(escapeCsvCell)

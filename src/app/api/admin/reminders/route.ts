@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import {
+  getAssignmentById,
+  listAssignments,
+  listTrainings,
+  listUsers,
+} from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
 import { getAppUrl, sendTrainingAssignedEmail } from "@/lib/email";
 
@@ -18,28 +23,40 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid request." }, { status: 400 });
     }
 
-    const assignments = await prisma.trainingAssignment.findMany({
-      where: {
-        status: { not: "COMPLETED" },
-        user: { isActive: true },
-        ...(parsed.data.trainingId ? { trainingId: parsed.data.trainingId } : {}),
-        ...(parsed.data.assignmentId ? { id: parsed.data.assignmentId } : {}),
-      },
-      include: {
-        user: { select: { name: true, email: true } },
-        training: { select: { title: true } },
-      },
+    const [allAssignments, users, trainings] = await Promise.all([
+      parsed.data.assignmentId
+        ? getAssignmentById(parsed.data.assignmentId).then((a) =>
+            a ? [a] : []
+          )
+        : listAssignments(),
+      listUsers(),
+      listTrainings(),
+    ]);
+
+    const userMap = new Map(users.map((u) => [u.id, u]));
+    const trainingMap = new Map(trainings.map((t) => [t.id, t]));
+
+    const targeted = allAssignments.filter((a) => {
+      if (a.status === "COMPLETED") return false;
+      if (parsed.data.trainingId && a.trainingId !== parsed.data.trainingId) {
+        return false;
+      }
+      const user = userMap.get(a.userId);
+      const training = trainingMap.get(a.trainingId);
+      return Boolean(user?.isActive && training);
     });
 
     const appUrl = getAppUrl();
     let sent = 0;
 
-    for (const a of assignments) {
+    for (const a of targeted) {
+      const user = userMap.get(a.userId)!;
+      const training = trainingMap.get(a.trainingId)!;
       const res = await sendTrainingAssignedEmail({
-        to: a.user.email,
-        employeeName: a.user.name,
-        trainingTitle: a.training.title,
-        dueDate: a.dueDate,
+        to: user.email,
+        employeeName: user.name,
+        trainingTitle: training.title,
+        dueDate: a.dueDate ? new Date(a.dueDate) : null,
         trainingUrl: `${appUrl}/trainings/${a.id}`,
         isReminder: true,
       });
@@ -48,7 +65,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      targeted: assignments.length,
+      targeted: targeted.length,
       sent,
     });
   } catch (err) {

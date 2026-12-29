@@ -9,43 +9,34 @@ import {
   BookOpen,
   ArrowRight,
 } from "lucide-react";
-import { prisma } from "@/lib/db";
+import {
+  listAssignments,
+  listInvitations,
+  listTrainings,
+  listUsers,
+} from "@/lib/store";
 import { formatDate, isOverdue } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
-  const [activeEmployees, pendingInvitesCount, trainings, assignments] =
-    await Promise.all([
-      prisma.user.count({
-        where: { role: "EMPLOYEE", isActive: true },
-      }),
-      prisma.invitation.count({
-        where: { status: "PENDING", expiresAt: { gt: new Date() } },
-      }),
-      prisma.training.findMany({
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          title: true,
-          category: true,
-          status: true,
-          _count: { select: { questions: true } },
-        },
-      }),
-      prisma.trainingAssignment.findMany({
-        select: {
-          id: true,
-          trainingId: true,
-          status: true,
-          dueDate: true,
-          bestScorePercent: true,
-          completedAt: true,
-          user: { select: { name: true, email: true, department: true } },
-          training: { select: { title: true } },
-        },
-      }),
-    ]);
+  const nowIso = new Date().toISOString();
+  const [users, invitations, trainings, assignments] = await Promise.all([
+    listUsers(),
+    listInvitations(500),
+    listTrainings(),
+    listAssignments(),
+  ]);
+
+  const userMap = new Map(users.map((u) => [u.id, u]));
+  const trainingMap = new Map(trainings.map((t) => [t.id, t]));
+
+  const activeEmployees = users.filter(
+    (u) => u.role === "EMPLOYEE" && u.isActive
+  ).length;
+  const pendingInvitesCount = invitations.filter(
+    (i) => i.status === "PENDING" && i.expiresAt > nowIso
+  ).length;
 
   const totalAssignments = assignments.length;
   const completedAssignments = assignments.filter(
@@ -70,38 +61,29 @@ export default async function AdminOverviewPage() {
         )
       : null;
 
-  // Group assignment counts per training in memory (avoids duplicate table scan)
   const trainingStatsMap = new Map<
     string,
     { total: number; completed: number }
   >();
+  const deptMap = new Map<string, { total: number; completed: number }>();
+
   for (const a of assignments) {
-    const entry = trainingStatsMap.get(a.trainingId) || {
+    const tEntry = trainingStatsMap.get(a.trainingId) || {
       total: 0,
       completed: 0,
     };
-    entry.total++;
-    if (a.status === "COMPLETED") entry.completed++;
-    trainingStatsMap.set(a.trainingId, entry);
+    tEntry.total++;
+    if (a.status === "COMPLETED") tEntry.completed++;
+    trainingStatsMap.set(a.trainingId, tEntry);
+
+    const emp = userMap.get(a.userId);
+    const dept = emp?.department || "Unassigned";
+    const dEntry = deptMap.get(dept) || { total: 0, completed: 0 };
+    dEntry.total++;
+    if (a.status === "COMPLETED") dEntry.completed++;
+    deptMap.set(dept, dEntry);
   }
 
-  const recentCompletions = assignments
-    .filter((a) => a.status === "COMPLETED" && a.completedAt)
-    .sort(
-      (a, b) =>
-        (b.completedAt?.getTime() || 0) - (a.completedAt?.getTime() || 0)
-    )
-    .slice(0, 6);
-
-  // Department compliance aggregation
-  const deptMap = new Map<string, { total: number; completed: number }>();
-  for (const a of assignments) {
-    const dept = a.user.department || "Unassigned";
-    const entry = deptMap.get(dept) || { total: 0, completed: 0 };
-    entry.total++;
-    if (a.status === "COMPLETED") entry.completed++;
-    deptMap.set(dept, entry);
-  }
   const departmentStats = Array.from(deptMap.entries())
     .map(([name, val]) => ({
       name,
@@ -110,6 +92,17 @@ export default async function AdminOverviewPage() {
       rate: val.total > 0 ? Math.round((val.completed / val.total) * 100) : 0,
     }))
     .sort((a, b) => b.rate - a.rate);
+
+  const recentCompletions = assignments
+    .filter((a) => a.status === "COMPLETED" && a.completedAt)
+    .sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""))
+    .slice(0, 6)
+    .map((a) => ({
+      ...a,
+      user: userMap.get(a.userId),
+      training: trainingMap.get(a.trainingId),
+    }))
+    .filter((a) => a.user && a.training);
 
   return (
     <div className="space-y-8">
@@ -271,7 +264,7 @@ export default async function AdminOverviewPage() {
                           {t.title}
                         </Link>
                         <div className="text-xs text-slate-500 mt-0.5">
-                          {t.category} · {t._count.questions} MCQs ·{" "}
+                          {t.category} · {t.questions.length} MCQs ·{" "}
                           <span className="font-medium">{t.status}</span>
                         </div>
                       </div>
@@ -378,15 +371,15 @@ export default async function AdminOverviewPage() {
                 {recentCompletions.map((c) => (
                   <tr key={c.id}>
                     <td className="py-3 font-medium text-slate-900">
-                      {c.user.name}
+                      {c.user!.name}
                       <div className="text-xs font-normal text-slate-500">
-                        {c.user.email}
+                        {c.user!.email}
                       </div>
                     </td>
                     <td className="py-3 text-slate-600">
-                      {c.user.department || "Unassigned"}
+                      {c.user!.department || "Unassigned"}
                     </td>
-                    <td className="py-3 text-slate-800">{c.training.title}</td>
+                    <td className="py-3 text-slate-800">{c.training!.title}</td>
                     <td className="py-3">
                       <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
                         {c.bestScorePercent}%

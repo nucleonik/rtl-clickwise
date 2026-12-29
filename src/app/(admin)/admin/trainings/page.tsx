@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db";
+import { listAssignments, listTrainings } from "@/lib/store";
 import { isOverdue } from "@/lib/utils";
 import {
   TrainingsListClient,
@@ -8,28 +8,31 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminTrainingsPage() {
-  const trainings = await prisma.training.findMany({
-    orderBy: { createdAt: "desc" },
-    include: {
-      _count: { select: { questions: true } },
-      assignments: {
-        select: { status: true, dueDate: true, bestScorePercent: true },
-      },
-    },
-  });
+  const [trainings, allAssignments] = await Promise.all([
+    listTrainings(),
+    listAssignments(),
+  ]);
+
+  const byTraining = new Map<string, typeof allAssignments>();
+  for (const a of allAssignments) {
+    const arr = byTraining.get(a.trainingId) || [];
+    arr.push(a);
+    byTraining.set(a.trainingId, arr);
+  }
 
   const rows: AdminTrainingRow[] = trainings.map((t) => {
-    const totalAssigned = t.assignments.length;
-    const completed = t.assignments.filter(
+    const assignments = byTraining.get(t.id) || [];
+    const totalAssigned = assignments.length;
+    const completed = assignments.filter(
       (a) => a.status === "COMPLETED"
     ).length;
-    const inProgress = t.assignments.filter(
+    const inProgress = assignments.filter(
       (a) => a.status === "WATCHING" || a.status === "QUIZ_PENDING"
     ).length;
-    const overdue = t.assignments.filter((a) =>
+    const overdue = assignments.filter((a) =>
       isOverdue(a.status, a.dueDate)
     ).length;
-    const scored = t.assignments.filter(
+    const scored = assignments.filter(
       (a) => typeof a.bestScorePercent === "number"
     );
     const avgScore =
@@ -49,8 +52,8 @@ export default async function AdminTrainingsPage() {
       durationSeconds: t.durationSeconds,
       passingScorePercent: t.passingScorePercent,
       status: t.status,
-      defaultDueDate: t.defaultDueDate ? t.defaultDueDate.toISOString() : null,
-      questionCount: t._count.questions,
+      defaultDueDate: t.defaultDueDate,
+      questionCount: t.questions.length,
       stats: {
         totalAssigned,
         completed,

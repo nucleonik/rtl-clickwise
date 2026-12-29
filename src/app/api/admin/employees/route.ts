@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { listAssignments, listUsers, updateUser } from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
 import { isOverdue } from "@/lib/utils";
 
@@ -8,33 +8,28 @@ export async function GET() {
   try {
     await requireAdmin();
 
-    const users = await prisma.user.findMany({
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        department: true,
-        isActive: true,
-        createdAt: true,
-        assignments: {
-          include: {
-            training: { select: { id: true, title: true } },
-          },
-        },
-      },
-    });
+    const [users, assignments] = await Promise.all([
+      listUsers(),
+      listAssignments(),
+    ]);
+
+    const byUser = new Map<string, typeof assignments>();
+    for (const a of assignments) {
+      const arr = byUser.get(a.userId) || [];
+      arr.push(a);
+      byUser.set(a.userId, arr);
+    }
 
     const formatted = users.map((u) => {
-      const assigned = u.assignments.length;
-      const completed = u.assignments.filter(
+      const userAssignments = byUser.get(u.id) || [];
+      const assigned = userAssignments.length;
+      const completed = userAssignments.filter(
         (a) => a.status === "COMPLETED"
       ).length;
-      const overdue = u.assignments.filter((a) =>
+      const overdue = userAssignments.filter((a) =>
         isOverdue(a.status, a.dueDate)
       ).length;
-      const scored = u.assignments.filter(
+      const scored = userAssignments.filter(
         (a) => typeof a.bestScorePercent === "number"
       );
       const avgScore =
@@ -108,28 +103,26 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const updated = await prisma.user.update({
-      where: { id: parsed.data.userId },
-      data: {
-        ...(parsed.data.isActive !== undefined && {
-          isActive: parsed.data.isActive,
-        }),
-        ...(parsed.data.department !== undefined && {
-          department: parsed.data.department || null,
-        }),
-        ...(parsed.data.role !== undefined && { role: parsed.data.role }),
-      },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        department: true,
-        isActive: true,
-      },
+    const updated = await updateUser(parsed.data.userId, {
+      ...(parsed.data.isActive !== undefined && {
+        isActive: parsed.data.isActive,
+      }),
+      ...(parsed.data.department !== undefined && {
+        department: parsed.data.department || null,
+      }),
+      ...(parsed.data.role !== undefined && { role: parsed.data.role }),
     });
 
-    return NextResponse.json({ user: updated });
+    return NextResponse.json({
+      user: {
+        id: updated.id,
+        email: updated.email,
+        name: updated.name,
+        role: updated.role,
+        department: updated.department,
+        isActive: updated.isActive,
+      },
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
     if (msg === "UNAUTHORIZED")

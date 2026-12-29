@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import {
+  getAssignmentById,
+  getTrainingById,
+  newId,
+  updateAssignment,
+} from "@/lib/store";
 import { requireUser } from "@/lib/auth";
 import { generateCertificateCode } from "@/lib/utils";
 
@@ -25,21 +30,7 @@ export async function POST(
       );
     }
 
-    const assignment = await prisma.trainingAssignment.findUnique({
-      where: { id },
-      include: {
-        training: {
-          include: {
-            questions: {
-              orderBy: { orderIndex: "asc" },
-              include: { options: { orderBy: { orderIndex: "asc" } } },
-            },
-          },
-        },
-        attempts: true,
-      },
-    });
-
+    const assignment = await getAssignmentById(id);
     if (!assignment || assignment.userId !== user.id) {
       return NextResponse.json(
         { error: "Training assignment not found." },
@@ -57,7 +48,15 @@ export async function POST(
       );
     }
 
-    const maxAttempts = assignment.training.maxAttempts;
+    const training = await getTrainingById(assignment.trainingId);
+    if (!training) {
+      return NextResponse.json(
+        { error: "Training module not found." },
+        { status: 404 }
+      );
+    }
+
+    const maxAttempts = training.maxAttempts;
     if (
       maxAttempts !== null &&
       assignment.attempts.length >= maxAttempts &&
@@ -71,7 +70,7 @@ export async function POST(
       );
     }
 
-    const questions = assignment.training.questions;
+    const questions = training.questions;
     if (questions.length === 0) {
       return NextResponse.json(
         { error: "This training has no quiz questions configured." },
@@ -79,7 +78,6 @@ export async function POST(
       );
     }
 
-    // Ensure every question was answered
     for (const q of questions) {
       if (!parsed.data.answers[q.id]) {
         return NextResponse.json(
@@ -110,7 +108,7 @@ export async function POST(
 
     const totalQuestions = questions.length;
     const scorePercent = Math.round((correctCount / totalQuestions) * 100);
-    const passed = scorePercent >= assignment.training.passingScorePercent;
+    const passed = scorePercent >= training.passingScorePercent;
     const attemptNumber = assignment.attempts.length + 1;
 
     const certificateCode =
@@ -123,32 +121,27 @@ export async function POST(
         ? scorePercent
         : Math.max(assignment.bestScorePercent, scorePercent);
 
-    await prisma.$transaction(async (tx) => {
-      await tx.quizAttempt.create({
-        data: {
-          assignmentId: assignment.id,
-          attemptNumber,
-          scorePercent,
-          correctCount,
-          totalQuestions,
-          passed,
-          answersJson: JSON.stringify(gradedDetails),
-        },
-      });
+    const newAttempt = {
+      id: newId(),
+      attemptNumber,
+      scorePercent,
+      correctCount,
+      totalQuestions,
+      passed,
+      answersJson: JSON.stringify(gradedDetails),
+      submittedAt: new Date().toISOString(),
+    };
 
-      await tx.trainingAssignment.update({
-        where: { id: assignment.id },
-        data: {
-          bestScorePercent: bestScore,
-          ...(passed
-            ? {
-                status: "COMPLETED",
-                completedAt: assignment.completedAt || new Date(),
-                certificateCode,
-              }
-            : {}),
-        },
-      });
+    await updateAssignment(assignment.id, {
+      bestScorePercent: bestScore,
+      attempts: [...assignment.attempts, newAttempt],
+      ...(passed
+        ? {
+            status: "COMPLETED",
+            completedAt: assignment.completedAt || new Date().toISOString(),
+            certificateCode,
+          }
+        : {}),
     });
 
     const canRevealExplanations =
@@ -159,7 +152,7 @@ export async function POST(
       scorePercent,
       correctCount,
       totalQuestions,
-      passingScorePercent: assignment.training.passingScorePercent,
+      passingScorePercent: training.passingScorePercent,
       passed,
       certificateCode,
       attemptsRemaining:

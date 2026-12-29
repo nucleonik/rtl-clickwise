@@ -10,7 +10,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { listAssignmentsByUser, listTrainings } from "@/lib/store";
 import { formatDate, isOverdue } from "@/lib/utils";
 import { formatDuration } from "@/lib/youtube";
 
@@ -20,18 +20,26 @@ export default async function EmployeeDashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const assignments = await prisma.trainingAssignment.findMany({
-    where: { userId: user.id },
-    orderBy: [{ dueDate: "asc" }, { assignedAt: "desc" }],
-    include: {
-      training: {
-        include: {
-          _count: { select: { questions: true } },
-        },
-      },
-      _count: { select: { attempts: true } },
-    },
-  });
+  const [rawAssignments, trainings] = await Promise.all([
+    listAssignmentsByUser(user.id),
+    listTrainings(),
+  ]);
+
+  const trainingMap = new Map(trainings.map((t) => [t.id, t]));
+
+  const assignments = rawAssignments
+    .map((a) => {
+      const training = trainingMap.get(a.trainingId);
+      if (!training) return null;
+      return { ...a, training };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+    .sort((a, b) => {
+      if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+      if (a.dueDate) return -1;
+      if (b.dueDate) return 1;
+      return b.assignedAt.localeCompare(a.assignedAt);
+    });
 
   const pending = assignments.filter((a) => a.status !== "COMPLETED");
   const completed = assignments.filter((a) => a.status === "COMPLETED");
@@ -202,11 +210,9 @@ export default async function EmployeeDashboardPage() {
                     </p>
 
                     <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-500">
-                      <span>
-                        Video: {formatDuration(dur)}
-                      </span>
+                      <span>Video: {formatDuration(dur)}</span>
                       <span>·</span>
-                      <span>{a.training._count.questions} MCQ Questions</span>
+                      <span>{a.training.questions.length} MCQ Questions</span>
                       <span>·</span>
                       <span>Pass: {a.training.passingScorePercent}%</span>
                     </div>
@@ -238,8 +244,8 @@ export default async function EmployeeDashboardPage() {
 
                   <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
                     <span className="text-xs text-slate-500">
-                      {a._count.attempts > 0
-                        ? `Previous attempts: ${a._count.attempts}`
+                      {a.attempts.length > 0
+                        ? `Previous attempts: ${a.attempts.length}`
                         : "Mandatory training"}
                     </span>
                     <Link
@@ -315,7 +321,7 @@ export default async function EmployeeDashboardPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-slate-600">
-                        {a._count.attempts}
+                        {a.attempts.length}
                       </td>
                       <td className="px-6 py-4 text-right">
                         <Link

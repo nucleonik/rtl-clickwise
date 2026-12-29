@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db";
+import { listAssignments, listInvitations, listUsers } from "@/lib/store";
 import { isOverdue } from "@/lib/utils";
 import {
   EmployeesManagerClient,
@@ -9,49 +9,30 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminEmployeesPage() {
-  const now = new Date();
-  const [users, invitations] = await Promise.all([
-    prisma.user.findMany({
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        department: true,
-        isActive: true,
-        createdAt: true,
-        assignments: {
-          select: { status: true, dueDate: true, bestScorePercent: true },
-        },
-      },
-    }),
-    prisma.invitation.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        department: true,
-        role: true,
-        status: true,
-        inviteUrl: true,
-        expiresAt: true,
-        createdAt: true,
-      },
-    }),
+  const nowIso = new Date().toISOString();
+  const [users, invitations, allAssignments] = await Promise.all([
+    listUsers(),
+    listInvitations(100),
+    listAssignments(),
   ]);
 
+  const byUser = new Map<string, typeof allAssignments>();
+  for (const a of allAssignments) {
+    const arr = byUser.get(a.userId) || [];
+    arr.push(a);
+    byUser.set(a.userId, arr);
+  }
+
   const userRows: EmployeeSummaryRow[] = users.map((u) => {
-    const assigned = u.assignments.length;
-    const completed = u.assignments.filter(
+    const assignments = byUser.get(u.id) || [];
+    const assigned = assignments.length;
+    const completed = assignments.filter(
       (a) => a.status === "COMPLETED"
     ).length;
-    const overdue = u.assignments.filter((a) =>
+    const overdue = assignments.filter((a) =>
       isOverdue(a.status, a.dueDate)
     ).length;
-    const scored = u.assignments.filter(
+    const scored = assignments.filter(
       (a) => typeof a.bestScorePercent === "number"
     );
     const avgScore =
@@ -69,7 +50,7 @@ export default async function AdminEmployeesPage() {
       role: u.role,
       department: u.department || "Unassigned",
       isActive: u.isActive,
-      createdAt: u.createdAt.toISOString(),
+      createdAt: u.createdAt,
       stats: {
         assigned,
         completed,
@@ -86,10 +67,10 @@ export default async function AdminEmployeesPage() {
     name: i.name,
     department: i.department,
     role: i.role,
-    status: i.status === "PENDING" && i.expiresAt < now ? "EXPIRED" : i.status,
+    status: i.status === "PENDING" && i.expiresAt < nowIso ? "EXPIRED" : i.status,
     inviteUrl: i.inviteUrl,
-    expiresAt: i.expiresAt.toISOString(),
-    createdAt: i.createdAt.toISOString(),
+    expiresAt: i.expiresAt,
+    createdAt: i.createdAt,
   }));
 
   return (

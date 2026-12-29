@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { getAssignmentById, getTrainingById } from "@/lib/store";
 import { requireUser } from "@/lib/auth";
 
 function shuffleArray<T>(items: T[]): T[] {
@@ -19,42 +19,7 @@ export async function GET(
     const user = await requireUser();
     const { id } = await context.params;
 
-    const assignment = await prisma.trainingAssignment.findUnique({
-      where: { id },
-      include: {
-        training: {
-          include: {
-            questions: {
-              orderBy: { orderIndex: "asc" },
-              include: {
-                options: {
-                  orderBy: { orderIndex: "asc" },
-                  select: {
-                    id: true,
-                    text: true,
-                    orderIndex: true,
-                    // Intentionally omit `isCorrect` so answer keys never reach the client!
-                  },
-                },
-              },
-            },
-          },
-        },
-        attempts: {
-          orderBy: { attemptNumber: "desc" },
-          select: {
-            id: true,
-            attemptNumber: true,
-            scorePercent: true,
-            correctCount: true,
-            totalQuestions: true,
-            passed: true,
-            submittedAt: true,
-          },
-        },
-      },
-    });
-
+    const assignment = await getAssignmentById(id);
     if (!assignment || assignment.userId !== user.id) {
       return NextResponse.json(
         { error: "Training assignment not found." },
@@ -72,23 +37,53 @@ export async function GET(
       );
     }
 
-    let questions = assignment.training.questions.map((q) => ({
-      id: q.id,
-      prompt: q.prompt,
-      options: assignment.training.shuffleQuestions
-        ? shuffleArray(q.options)
-        : q.options,
-    }));
+    const training = await getTrainingById(assignment.trainingId);
+    if (!training) {
+      return NextResponse.json(
+        { error: "Training module not found." },
+        { status: 404 }
+      );
+    }
 
-    if (assignment.training.shuffleQuestions) {
+    let questions = training.questions.map((q) => {
+      // Intentionally omit `isCorrect` so answer keys never reach the client!
+      const safeOptions = [...q.options]
+        .sort((a, b) => a.orderIndex - b.orderIndex)
+        .map((o) => ({
+          id: o.id,
+          text: o.text,
+          orderIndex: o.orderIndex,
+        }));
+      return {
+        id: q.id,
+        prompt: q.prompt,
+        options: training.shuffleQuestions
+          ? shuffleArray(safeOptions)
+          : safeOptions,
+      };
+    });
+
+    if (training.shuffleQuestions) {
       questions = shuffleArray(questions);
     }
 
+    const attempts = [...assignment.attempts]
+      .sort((a, b) => b.attemptNumber - a.attemptNumber)
+      .map((a) => ({
+        id: a.id,
+        attemptNumber: a.attemptNumber,
+        scorePercent: a.scorePercent,
+        correctCount: a.correctCount,
+        totalQuestions: a.totalQuestions,
+        passed: a.passed,
+        submittedAt: a.submittedAt,
+      }));
+
     return NextResponse.json({
-      passingScorePercent: assignment.training.passingScorePercent,
-      maxAttempts: assignment.training.maxAttempts,
-      attemptsUsed: assignment.attempts.length,
-      attempts: assignment.attempts,
+      passingScorePercent: training.passingScorePercent,
+      maxAttempts: training.maxAttempts,
+      attemptsUsed: attempts.length,
+      attempts,
       completed: assignment.status === "COMPLETED",
       certificateCode: assignment.certificateCode,
       questions,

@@ -1,5 +1,9 @@
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/db";
+import {
+  getTrainingById,
+  listAssignmentsByTraining,
+  listUsers,
+} from "@/lib/store";
 import { TrainingEditorForm } from "@/components/admin/TrainingEditorForm";
 import { formatDate } from "@/lib/utils";
 
@@ -12,25 +16,23 @@ export default async function EditTrainingPage({
 }) {
   const { id } = await params;
 
-  const training = await prisma.training.findUnique({
-    where: { id },
-    include: {
-      questions: {
-        orderBy: { orderIndex: "asc" },
-        include: { options: { orderBy: { orderIndex: "asc" } } },
-      },
-      assignments: {
-        orderBy: { assignedAt: "desc" },
-        include: {
-          user: { select: { name: true, email: true, department: true } },
-        },
-      },
-    },
-  });
-
+  const training = await getTrainingById(id);
   if (!training) {
     notFound();
   }
+
+  const [rawAssignments, users] = await Promise.all([
+    listAssignmentsByTraining(id),
+    listUsers(),
+  ]);
+  const userMap = new Map(users.map((u) => [u.id, u]));
+
+  const assignments = rawAssignments
+    .map((a) => ({
+      ...a,
+      user: userMap.get(a.userId),
+    }))
+    .filter((a) => a.user);
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
@@ -58,25 +60,25 @@ export default async function EditTrainingPage({
           allowRewind: training.allowRewind,
           shuffleQuestions: training.shuffleQuestions,
           status: training.status,
-          defaultDueDate: training.defaultDueDate
-            ? training.defaultDueDate.toISOString()
-            : null,
+          defaultDueDate: training.defaultDueDate,
           questions: training.questions.map((q) => ({
             prompt: q.prompt,
             explanation: q.explanation || "",
-            options: q.options.map((o) => ({
-              text: o.text,
-              isCorrect: o.isCorrect,
-            })),
+            options: [...q.options]
+              .sort((a, b) => a.orderIndex - b.orderIndex)
+              .map((o) => ({
+                text: o.text,
+                isCorrect: o.isCorrect,
+              })),
           })),
         }}
       />
 
       {/* Per-Training Assigned Employee Status */}
-      {training.assignments.length > 0 && (
+      {assignments.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-bold text-slate-900 mb-4">
-            Assigned Employee Progress ({training.assignments.length})
+            Assigned Employee Progress ({assignments.length})
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -90,16 +92,16 @@ export default async function EditTrainingPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {training.assignments.map((a) => (
+                {assignments.map((a) => (
                   <tr key={a.id}>
                     <td className="py-2.5 font-medium text-slate-900">
-                      {a.user.name}
+                      {a.user!.name}
                       <div className="text-xs font-normal text-slate-500">
-                        {a.user.email}
+                        {a.user!.email}
                       </div>
                     </td>
                     <td className="py-2.5 text-slate-600">
-                      {a.user.department || "Unassigned"}
+                      {a.user!.department || "Unassigned"}
                     </td>
                     <td className="py-2.5">
                       <span

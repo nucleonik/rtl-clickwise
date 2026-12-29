@@ -2,14 +2,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getAssignmentById, getTrainingById, getUserById } from "@/lib/store";
 import { formatDate } from "@/lib/utils";
 import { PrintButton } from "@/components/employee/PrintButton";
 
 export const dynamic = "force-dynamic";
 
-const ORG_NAME =
-  process.env.NEXT_PUBLIC_ORG_NAME || "RTL ClickWise";
+const ORG_NAME = process.env.NEXT_PUBLIC_ORG_NAME || "RTL ClickWise";
 
 export default async function CertificatePage({
   params,
@@ -20,19 +19,22 @@ export default async function CertificatePage({
   if (!user) redirect("/login");
 
   const { assignmentId } = await params;
-  const assignment = await prisma.trainingAssignment.findUnique({
-    where: { id: assignmentId },
-    include: {
-      user: { select: { id: true, name: true, email: true, department: true } },
-      training: { select: { title: true, category: true } },
-    },
-  });
+  const assignment = await getAssignmentById(assignmentId);
 
   if (
     !assignment ||
     (assignment.userId !== user.id && user.role !== "ADMIN") ||
     assignment.status !== "COMPLETED"
   ) {
+    notFound();
+  }
+
+  const [assignee, training] = await Promise.all([
+    getUserById(assignment.userId),
+    getTrainingById(assignment.trainingId),
+  ]);
+
+  if (!assignee || !training) {
     notFound();
   }
 
@@ -68,11 +70,11 @@ export default async function CertificatePage({
 
         <p className="mt-6 text-sm text-slate-500">This certifies that</p>
         <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900">
-          {assignment.user.name}
+          {assignee.name}
         </p>
         <p className="text-sm text-slate-500">
-          {assignment.user.email}
-          {assignment.user.department ? ` · ${assignment.user.department}` : ""}
+          {assignee.email}
+          {assignee.department ? ` · ${assignee.department}` : ""}
         </p>
 
         <p className="mt-6 text-sm text-slate-600">
@@ -81,10 +83,10 @@ export default async function CertificatePage({
         </p>
         <div className="mx-auto mt-3 max-w-xl rounded-xl bg-slate-50 border border-slate-200 px-6 py-4">
           <div className="text-xs font-semibold uppercase tracking-wide text-blue-600">
-            {assignment.training.category}
+            {training.category}
           </div>
           <div className="mt-1 text-xl font-bold text-slate-900">
-            {assignment.training.title}
+            {training.title}
           </div>
         </div>
 

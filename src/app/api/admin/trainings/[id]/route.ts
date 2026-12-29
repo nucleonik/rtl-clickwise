@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import {
+  deleteTraining,
+  getTrainingById,
+  listAssignmentsByTraining,
+  listUsers,
+  newId,
+  updateTraining,
+} from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { trainingPayloadSchema } from "@/lib/validation";
@@ -12,27 +19,7 @@ export async function GET(
     await requireAdmin();
     const { id } = await context.params;
 
-    const training = await prisma.training.findUnique({
-      where: { id },
-      include: {
-        questions: {
-          orderBy: { orderIndex: "asc" },
-          include: {
-            options: { orderBy: { orderIndex: "asc" } },
-          },
-        },
-        assignments: {
-          orderBy: { assignedAt: "desc" },
-          include: {
-            user: {
-              select: { id: true, name: true, email: true, department: true },
-            },
-            _count: { select: { attempts: true } },
-          },
-        },
-      },
-    });
-
+    const training = await getTrainingById(id);
     if (!training) {
       return NextResponse.json(
         { error: "Training not found." },
@@ -40,7 +27,31 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ training });
+    const [assignments, users] = await Promise.all([
+      listAssignmentsByTraining(id),
+      listUsers(),
+    ]);
+    const userMap = new Map(users.map((u) => [u.id, u]));
+
+    const hydratedAssignments = assignments.map((a) => {
+      const u = userMap.get(a.userId);
+      return {
+        ...a,
+        user: u
+          ? {
+              id: u.id,
+              name: u.name,
+              email: u.email,
+              department: u.department,
+            }
+          : null,
+        _count: { attempts: a.attempts.length },
+      };
+    });
+
+    return NextResponse.json({
+      training: { ...training, assignments: hydratedAssignments },
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
     if (msg === "UNAUTHORIZED")
@@ -64,7 +75,7 @@ export async function PATCH(
     const { id } = await context.params;
     const body = await request.json();
 
-    const existing = await prisma.training.findUnique({ where: { id } });
+    const existing = await getTrainingById(id);
     if (!existing) {
       return NextResponse.json(
         { error: "Training not found." },
@@ -88,46 +99,33 @@ export async function PATCH(
       );
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      await tx.question.deleteMany({ where: { trainingId: id } });
-
-      return tx.training.update({
-        where: { id },
-        data: {
-          title: parsed.data.title,
-          description: parsed.data.description,
-          category: parsed.data.category,
-          youtubeUrl: parsed.data.youtubeUrl,
-          youtubeVideoId: videoId,
-          durationSeconds: parsed.data.durationSeconds,
-          passingScorePercent: parsed.data.passingScorePercent,
-          maxAttempts: parsed.data.maxAttempts,
-          pauseOnTabBlur: parsed.data.pauseOnTabBlur,
-          allowRewind: parsed.data.allowRewind,
-          shuffleQuestions: parsed.data.shuffleQuestions,
-          defaultDueDate: parsed.data.defaultDueDate,
-          questions: {
-            create: parsed.data.questions.map((q, qIdx) => ({
-              orderIndex: qIdx,
-              prompt: q.prompt,
-              explanation: q.explanation || null,
-              options: {
-                create: q.options.map((o, oIdx) => ({
-                  orderIndex: oIdx,
-                  text: o.text,
-                  isCorrect: o.isCorrect,
-                })),
-              },
-            })),
-          },
-        },
-        include: {
-          questions: {
-            orderBy: { orderIndex: "asc" },
-            include: { options: { orderBy: { orderIndex: "asc" } } },
-          },
-        },
-      });
+    const updated = await updateTraining(id, {
+      title: parsed.data.title,
+      description: parsed.data.description,
+      category: parsed.data.category,
+      youtubeUrl: parsed.data.youtubeUrl,
+      youtubeVideoId: videoId,
+      durationSeconds: parsed.data.durationSeconds,
+      passingScorePercent: parsed.data.passingScorePercent,
+      maxAttempts: parsed.data.maxAttempts,
+      pauseOnTabBlur: parsed.data.pauseOnTabBlur,
+      allowRewind: parsed.data.allowRewind,
+      shuffleQuestions: parsed.data.shuffleQuestions,
+      defaultDueDate: parsed.data.defaultDueDate
+        ? parsed.data.defaultDueDate.toISOString()
+        : null,
+      questions: parsed.data.questions.map((q, qIdx) => ({
+        id: newId(),
+        orderIndex: qIdx,
+        prompt: q.prompt,
+        explanation: q.explanation || null,
+        options: q.options.map((o, oIdx) => ({
+          id: newId(),
+          orderIndex: oIdx,
+          text: o.text,
+          isCorrect: o.isCorrect,
+        })),
+      })),
     });
 
     return NextResponse.json({ training: updated });
@@ -153,10 +151,7 @@ export async function DELETE(
     await requireAdmin();
     const { id } = await context.params;
 
-    const existing = await prisma.training.findUnique({
-      where: { id },
-      include: { _count: { select: { assignments: true } } },
-    });
+    const existing = await getTrainingById(id);
     if (!existing) {
       return NextResponse.json(
         { error: "Training not found." },
@@ -164,15 +159,13 @@ export async function DELETE(
       );
     }
 
-    if (existing._count.assignments > 0) {
-      await prisma.training.update({
-        where: { id },
-        data: { status: "ARCHIVED" },
-      });
+    const assignments = await listAssignmentsByTraining(id);
+    if (assignments.length > 0) {
+      await updateTraining(id, { status: "ARCHIVED" });
       return NextResponse.json({ ok: true, archived: true });
     }
 
-    await prisma.training.delete({ where: { id } });
+    await deleteTraining(id);
     return NextResponse.json({ ok: true, deleted: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";

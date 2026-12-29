@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getAssignmentById, getTrainingById } from "@/lib/store";
 import { formatDate } from "@/lib/utils";
 import { TrainingExperience } from "@/components/employee/TrainingExperience";
 
@@ -16,30 +16,31 @@ export default async function TrainingDetailPage({
 
   const { assignmentId } = await params;
 
-  const assignment = await prisma.trainingAssignment.findUnique({
-    where: { id: assignmentId },
-    include: { training: true },
-  });
-
+  const assignment = await getAssignmentById(assignmentId);
   if (!assignment || assignment.userId !== user.id) {
+    notFound();
+  }
+
+  const training = await getTrainingById(assignment.trainingId);
+  if (!training) {
     notFound();
   }
 
   return (
     <TrainingExperience
       assignmentId={assignment.id}
-      title={assignment.training.title}
-      description={assignment.training.description}
-      category={assignment.training.category}
-      youtubeVideoId={assignment.training.youtubeVideoId}
+      title={training.title}
+      description={training.description}
+      category={training.category}
+      youtubeVideoId={training.youtubeVideoId}
       durationSeconds={
-        assignment.detectedDurationSec || assignment.training.durationSeconds
+        assignment.detectedDurationSec || training.durationSeconds
       }
       maxWatchedSecond={assignment.maxWatchedSecond}
       initialVideoCompleted={Boolean(assignment.videoCompletedAt)}
       initialPassed={assignment.status === "COMPLETED"}
-      pauseOnTabBlur={assignment.training.pauseOnTabBlur}
-      allowRewind={assignment.training.allowRewind}
+      pauseOnTabBlur={training.pauseOnTabBlur}
+      allowRewind={training.allowRewind}
       dueDateLabel={formatDate(assignment.dueDate)}
     />
   );

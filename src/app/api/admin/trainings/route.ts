@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import {
+  createTraining,
+  listAssignments,
+  listTrainings,
+  newId,
+} from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { isOverdue } from "@/lib/utils";
@@ -9,33 +14,31 @@ export async function GET() {
   try {
     await requireAdmin();
 
-    const trainings = await prisma.training.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        _count: { select: { questions: true } },
-        assignments: {
-          select: {
-            id: true,
-            status: true,
-            dueDate: true,
-            bestScorePercent: true,
-          },
-        },
-      },
-    });
+    const [trainings, allAssignments] = await Promise.all([
+      listTrainings(),
+      listAssignments(),
+    ]);
+
+    const byTraining = new Map<string, typeof allAssignments>();
+    for (const a of allAssignments) {
+      const arr = byTraining.get(a.trainingId) || [];
+      arr.push(a);
+      byTraining.set(a.trainingId, arr);
+    }
 
     const formatted = trainings.map((t) => {
-      const totalAssigned = t.assignments.length;
-      const completed = t.assignments.filter(
+      const assignments = byTraining.get(t.id) || [];
+      const totalAssigned = assignments.length;
+      const completed = assignments.filter(
         (a) => a.status === "COMPLETED"
       ).length;
-      const inProgress = t.assignments.filter(
+      const inProgress = assignments.filter(
         (a) => a.status === "WATCHING" || a.status === "QUIZ_PENDING"
       ).length;
-      const overdue = t.assignments.filter((a) =>
+      const overdue = assignments.filter((a) =>
         isOverdue(a.status, a.dueDate)
       ).length;
-      const scored = t.assignments.filter(
+      const scored = assignments.filter(
         (a) => typeof a.bestScorePercent === "number"
       );
       const avgScore =
@@ -60,7 +63,7 @@ export async function GET() {
         publishedAt: t.publishedAt,
         defaultDueDate: t.defaultDueDate,
         createdAt: t.createdAt,
-        questionCount: t._count.questions,
+        questionCount: t.questions.length,
         stats: {
           totalAssigned,
           completed,
@@ -115,43 +118,36 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const created = await prisma.training.create({
-      data: {
-        title: parsed.data.title,
-        description: parsed.data.description,
-        category: parsed.data.category,
-        youtubeUrl: parsed.data.youtubeUrl,
-        youtubeVideoId: videoId,
-        durationSeconds: parsed.data.durationSeconds,
-        passingScorePercent: parsed.data.passingScorePercent,
-        maxAttempts: parsed.data.maxAttempts,
-        pauseOnTabBlur: parsed.data.pauseOnTabBlur,
-        allowRewind: parsed.data.allowRewind,
-        shuffleQuestions: parsed.data.shuffleQuestions,
-        defaultDueDate: parsed.data.defaultDueDate,
-        status: "DRAFT",
-        createdById: admin.id,
-        questions: {
-          create: parsed.data.questions.map((q, qIdx) => ({
-            orderIndex: qIdx,
-            prompt: q.prompt,
-            explanation: q.explanation || null,
-            options: {
-              create: q.options.map((o, oIdx) => ({
-                orderIndex: oIdx,
-                text: o.text,
-                isCorrect: o.isCorrect,
-              })),
-            },
-          })),
-        },
-      },
-      include: {
-        questions: {
-          orderBy: { orderIndex: "asc" },
-          include: { options: { orderBy: { orderIndex: "asc" } } },
-        },
-      },
+    const created = await createTraining({
+      title: parsed.data.title,
+      description: parsed.data.description,
+      category: parsed.data.category,
+      youtubeUrl: parsed.data.youtubeUrl,
+      youtubeVideoId: videoId,
+      durationSeconds: parsed.data.durationSeconds,
+      passingScorePercent: parsed.data.passingScorePercent,
+      maxAttempts: parsed.data.maxAttempts,
+      pauseOnTabBlur: parsed.data.pauseOnTabBlur,
+      allowRewind: parsed.data.allowRewind,
+      shuffleQuestions: parsed.data.shuffleQuestions,
+      defaultDueDate: parsed.data.defaultDueDate
+        ? parsed.data.defaultDueDate.toISOString()
+        : null,
+      status: "DRAFT",
+      publishedAt: null,
+      createdById: admin.id,
+      questions: parsed.data.questions.map((q, qIdx) => ({
+        id: newId(),
+        orderIndex: qIdx,
+        prompt: q.prompt,
+        explanation: q.explanation || null,
+        options: q.options.map((o, oIdx) => ({
+          id: newId(),
+          orderIndex: oIdx,
+          text: o.text,
+          isCorrect: o.isCorrect,
+        })),
+      })),
     });
 
     return NextResponse.json({ training: created }, { status: 201 });

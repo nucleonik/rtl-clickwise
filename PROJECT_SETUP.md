@@ -1,43 +1,36 @@
-# Security Awareness Training Portal — Complete Setup Guide
+# RTL ClickWise — Security Awareness Training Portal
 
-A KnowBe4-style Security Awareness Training Portal built with **Next.js (App Router) + TypeScript + Tailwind CSS + Prisma**.
+A KnowBe4-style Security Awareness Training Portal built with **Next.js (App Router) + TypeScript + Tailwind CSS + Cloud Firestore (`firebase-admin`)**.
 
 ## Features Implemented
-- **Invite-Only Employee Onboarding:** Admins send single or bulk CSV invitations with expiring secure tokens (`/invite/[token]`). Public sign-up is disabled.
+- **Invite-Only Employee Onboarding:** Admins send single or bulk CSV invitations with expiring SHA-256 hashed tokens (`/invite/[token]`). Public sign-up is disabled.
 - **Employee Dashboard (`/dashboard`):** Displays pending/due trainings, watch progress, past training reports, quiz scores, and printable Certificates of Completion.
-- **Anti-Skip YouTube Video Player:** Uses the YouTube IFrame Player API with native controls disabled, a pointer-events shield overlay, custom Play/Pause-only controls (optional backward rewind toggle per training), 1x speed lock, optional tab-blur auto-pause, and server-side elapsed-time heartbeat validation.
+- **Anti-Skip YouTube Video Player:** Uses the YouTube IFrame Player API with native controls disabled, a pointer-events shield overlay, custom Play/Pause-only controls (optional backward rewind toggle per training), `1x` speed lock, optional tab-blur auto-pause, and server-side elapsed-time heartbeat validation.
 - **Editable MCQ Assessment Module:** Full Admin editor to add, edit, reorder, and delete multiple-choice questions and answer options, configure passing score %, max attempts, and question shuffling. Quiz stays locked until the server verifies video completion.
 - **Publish & Email Notification Engine:** Publish trainings to All Employees, specific Departments, or selected users with automated email notifications + one-click overdue reminders.
 - **Admin Dashboard & Compliance Reports (`/admin`):** Organization-wide completion KPIs, per-training and per-employee progress tracking, Email Outbox log, and audit-ready CSV export.
 
 ---
 
-## What Is Required From Your Side for Production
-
-| Component | Required? | Setup |
-| :--- | :--- | :--- |
-| **Database** | Yes | Default local dev uses **SQLite** (`file:./dev.db`) with zero setup. For production, switch `prisma/schema.prisma` datasource `provider` from `"sqlite"` to `"postgresql"` and set `DATABASE_URL` to your **Neon**, **Supabase**, or self-hosted PostgreSQL URL. |
-| **Video Storage** | **No** | Videos are hosted on **YouTube** (upload as **Unlisted** with **"Allow embedding"** enabled) and pasted into the Admin Training Builder. |
-| **Email Service** | Yes | Set `EMAIL_PROVIDER="resend"` (with `RESEND_API_KEY`) **or** `EMAIL_PROVIDER="smtp"` (Microsoft 365 / Google Workspace / AWS SES). In local dev, `EMAIL_PROVIDER="console"` logs emails and displays invite links in Admin → Email Log. |
-| **Hosting** | Yes | Deploy directly on **Vercel** or run via `npm run build && npm start` on an internal server. |
+## Cloud Firestore Collections
+All data is accessed strictly server-side via `firebase-admin` (keep Firestore Security Rules locked to `allow read, write: if false;` for client browsers):
+- `users` — Admin and Employee accounts
+- `invitations` — Single-use expiring invite tokens (SHA-256 hashed)
+- `trainings` — Training modules with embedded MCQ `questions` & `options`
+- `assignments` — Per-employee training state (`${userId}_${trainingId}`) with embedded quiz `attempts`
+- `emailLogs` — Email delivery audit log
 
 ---
 
+## Production Environment Variables (Vercel)
+- `FIREBASE_SERVICE_ACCOUNT_BASE64` *(recommended single Sensitive env var — base64-encoded service account JSON)* **or** `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY`
+- `APP_URL`, `NEXT_PUBLIC_ORG_NAME`, `AUTH_SECRET`
+- `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`
+- `EMAIL_PROVIDER` (`smtp` | `resend` | `console`), `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`
+
 ## Local Quick Start
-
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Initialize database & seed default Admin + sample training
-npm run db:setup
-
-# 3. Start the development server
+npm run db:seed
 npm run dev
 ```
-
-Open `http://localhost:3000`:
-- **Default Admin:** `admin@company.com` / `AdminPassword123!`
-- **Demo Employee:** `employee@company.com` / `Employee123!`
-
-> Change `AUTH_SECRET`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` in `.env` before deploying to production.

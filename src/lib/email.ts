@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { prisma } from "./db";
+import { createEmailLog } from "./store";
 
 export type EmailType = "INVITE" | "TRAINING_ASSIGNED" | "REMINDER";
 
@@ -56,14 +56,13 @@ export async function sendEmail(input: SendEmailInput): Promise<{
         throw new Error(`Resend API error (${res.status}): ${errBody}`);
       }
 
-      await prisma.emailLog.create({
-        data: {
-          recipient: input.to,
-          subject: input.subject,
-          type: input.type,
-          status: "SENT",
-          preview: input.preview || null,
-        },
+      await createEmailLog({
+        recipient: input.to,
+        subject: input.subject,
+        type: input.type,
+        status: "SENT",
+        preview: input.preview || null,
+        error: null,
       });
       return { ok: true, status: "SENT" };
     }
@@ -96,14 +95,13 @@ export async function sendEmail(input: SendEmailInput): Promise<{
         text: input.text,
       });
 
-      await prisma.emailLog.create({
-        data: {
-          recipient: input.to,
-          subject: input.subject,
-          type: input.type,
-          status: "SENT",
-          preview: input.preview || null,
-        },
+      await createEmailLog({
+        recipient: input.to,
+        subject: input.subject,
+        type: input.type,
+        status: "SENT",
+        preview: input.preview || null,
+        error: null,
       });
       return { ok: true, status: "SENT" };
     }
@@ -117,28 +115,25 @@ export async function sendEmail(input: SendEmailInput): Promise<{
     console.log(input.text);
     console.log("====================================================\n");
 
-    await prisma.emailLog.create({
-      data: {
-        recipient: input.to,
-        subject: input.subject,
-        type: input.type,
-        status: "LOGGED_DEV",
-        preview: input.preview || null,
-      },
+    await createEmailLog({
+      recipient: input.to,
+      subject: input.subject,
+      type: input.type,
+      status: "LOGGED_DEV",
+      preview: input.preview || null,
+      error: null,
     });
     return { ok: true, status: "LOGGED_DEV" };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown email error";
     console.error(`[Email Error] Failed sending to ${input.to}:`, message);
-    await prisma.emailLog.create({
-      data: {
-        recipient: input.to,
-        subject: input.subject,
-        type: input.type,
-        status: "FAILED",
-        preview: input.preview || null,
-        error: message,
-      },
+    await createEmailLog({
+      recipient: input.to,
+      subject: input.subject,
+      type: input.type,
+      status: "FAILED",
+      preview: input.preview || null,
+      error: message,
     });
     return { ok: false, status: "FAILED", error: message };
   }

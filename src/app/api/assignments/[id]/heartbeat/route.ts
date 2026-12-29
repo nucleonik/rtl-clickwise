@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import {
+  getAssignmentById,
+  getTrainingById,
+  updateAssignment,
+} from "@/lib/store";
 import { requireUser } from "@/lib/auth";
 
 const heartbeatSchema = z.object({
@@ -26,14 +30,18 @@ export async function POST(
       );
     }
 
-    const assignment = await prisma.trainingAssignment.findUnique({
-      where: { id },
-      include: { training: true },
-    });
-
+    const assignment = await getAssignmentById(id);
     if (!assignment || assignment.userId !== user.id) {
       return NextResponse.json(
         { error: "Training assignment not found." },
+        { status: 404 }
+      );
+    }
+
+    const training = await getTrainingById(assignment.trainingId);
+    if (!training) {
+      return NextResponse.json(
+        { error: "Training module not found." },
         { status: 404 }
       );
     }
@@ -42,17 +50,15 @@ export async function POST(
     const detectedDuration =
       parsed.data.durationSeconds && parsed.data.durationSeconds >= 10
         ? Math.round(parsed.data.durationSeconds)
-        : assignment.detectedDurationSec || assignment.training.durationSeconds;
+        : assignment.detectedDurationSec || training.durationSeconds;
 
     // Server-side wall-clock anti-cheat guard:
-    // Cap how much verified watch time can increase based on real elapsed time since last heartbeat.
-    let allowedDelta = 15; // generous allowance for initial heartbeat
+    let allowedDelta = 15;
     if (assignment.lastHeartbeatAt) {
       const elapsedSec = Math.max(
         0,
-        (now.getTime() - assignment.lastHeartbeatAt.getTime()) / 1000
+        (now.getTime() - new Date(assignment.lastHeartbeatAt).getTime()) / 1000
       );
-      // Allow real elapsed seconds + small 4s network jitter buffer, capped at 25s per heartbeat
       allowedDelta = Math.min(25, Math.floor(elapsedSec + 4));
     }
 
@@ -72,7 +78,6 @@ export async function POST(
       assignment.verifiedWatchedSeconds + advance
     );
 
-    // Unlock quiz when >= 92% of video has been server-verified watched
     const completionThreshold = Math.max(
       1,
       Math.floor(detectedDuration * 0.92)
@@ -88,18 +93,15 @@ export async function POST(
       nextStatus = isNowComplete ? "QUIZ_PENDING" : "WATCHING";
     }
 
-    const updated = await prisma.trainingAssignment.update({
-      where: { id: assignment.id },
-      data: {
-        maxWatchedSecond: safeMaxSecond,
-        verifiedWatchedSeconds: nextVerifiedSeconds,
-        detectedDurationSec: detectedDuration,
-        lastHeartbeatAt: now,
-        status: nextStatus,
-        ...(isNowComplete && !assignment.videoCompletedAt
-          ? { videoCompletedAt: now }
-          : {}),
-      },
+    const updated = await updateAssignment(assignment.id, {
+      maxWatchedSecond: safeMaxSecond,
+      verifiedWatchedSeconds: nextVerifiedSeconds,
+      detectedDurationSec: detectedDuration,
+      lastHeartbeatAt: now.toISOString(),
+      status: nextStatus,
+      ...(isNowComplete && !assignment.videoCompletedAt
+        ? { videoCompletedAt: now.toISOString() }
+        : {}),
     });
 
     return NextResponse.json({
