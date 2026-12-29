@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { PortalNav } from "@/components/PortalNav";
+import { PortalShell } from "@/components/PortalShell";
 
 export default async function EmployeeLayout({
   children,
@@ -12,12 +12,5 @@ export default async function EmployeeLayout({
     redirect("/login");
   }
 
-  return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <PortalNav user={user} />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 py-8">
-        {children}
-      </main>
-    </div>
-  );
+  return <PortalShell user={user}>{children}</PortalShell>;
 }

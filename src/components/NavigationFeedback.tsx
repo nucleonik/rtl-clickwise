@@ -74,7 +74,9 @@ export function NavigationFeedback() {
   if (!navigating) return null;
 
   const isAuthPage =
-    pathname === "/login" || pathname.startsWith("/invite/");
+    pathname === "/login" ||
+    pathname.startsWith("/invite/") ||
+    pathname.startsWith("/p/");
 
   return (
     <>
@@ -83,10 +85,12 @@ export function NavigationFeedback() {
         <div className="h-full w-1/2 rounded-full bg-blue-600 animate-nav-progress" />
       </div>
 
-      {/* Instant skeleton loader overlay */}
+      {/* Instant skeleton loader overlay (keeps sidebar & top bar visible on desktop) */}
       <div
-        className={`fixed inset-x-0 bottom-0 z-40 bg-slate-50/95 backdrop-blur-[2px] animate-skeleton-fade overflow-hidden no-print ${
-          isAuthPage ? "top-0 flex items-center justify-center" : "top-16"
+        className={`fixed right-0 bottom-0 z-40 bg-slate-50/95 backdrop-blur-[2px] animate-skeleton-fade overflow-hidden no-print ${
+          isAuthPage
+            ? "top-0 left-0 flex items-center justify-center"
+            : "top-16 left-0 lg:left-64"
         }`}
         aria-busy="true"
         aria-live="polite"
