@@ -4,7 +4,7 @@ import "./globals.css";
 import { NavigationFeedback } from "@/components/NavigationFeedback";
 
 const orgName =
-  process.env.NEXT_PUBLIC_ORG_NAME || "RTL ClickWise";
+  process.env.NEXT_PUBLIC_ORG_NAME || "RTLShield";
 
 export const metadata: Metadata = {
   title: `${orgName} — Security Awareness Training`,

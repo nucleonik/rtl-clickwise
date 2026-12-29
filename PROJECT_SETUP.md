@@ -1,4 +1,4 @@
-# RTL ClickWise — Security Awareness Training Portal
+# RTLShield — Security Awareness Training Portal
 
 A KnowBe4-style Security Awareness Training Portal built with **Next.js (App Router) + TypeScript + Tailwind CSS + Cloud Firestore (`firebase-admin`)**.
 

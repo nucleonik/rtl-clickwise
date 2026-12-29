@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 const ORG_NAME =
-  process.env.NEXT_PUBLIC_ORG_NAME || "RTL ClickWise";
+  process.env.NEXT_PUBLIC_ORG_NAME || "RTLShield";
 
 interface PortalNavProps {
   user: {

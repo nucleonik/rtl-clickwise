@@ -17,7 +17,7 @@ export function getAppUrl(): string {
 }
 
 export function getOrgName(): string {
-  return process.env.NEXT_PUBLIC_ORG_NAME || "RTL ClickWise";
+  return process.env.NEXT_PUBLIC_ORG_NAME || "RTLShield";
 }
 
 export async function sendEmail(input: SendEmailInput): Promise<{

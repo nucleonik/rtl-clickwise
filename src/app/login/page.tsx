@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Lock, Mail, AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 
 const ORG_NAME =
-  process.env.NEXT_PUBLIC_ORG_NAME || "RTL ClickWise";
+  process.env.NEXT_PUBLIC_ORG_NAME || "RTLShield";
 
 export default function LoginPage() {
   const router = useRouter();
