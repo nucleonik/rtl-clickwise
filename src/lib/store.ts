@@ -179,6 +179,41 @@ export async function updateUser(
   return { id: updated.id, ...(updated.data() as Omit<UserDoc, "id">) };
 }
 
+export async function deleteUserCascade(
+  id: string
+): Promise<{ deletedAssignments: number; deletedInvitations: number }> {
+  const db = getDb();
+  const user = await getUserById(id);
+  if (!user) {
+    return { deletedAssignments: 0, deletedInvitations: 0 };
+  }
+
+  const [assignmentSnap, inviteSnap] = await Promise.all([
+    col("assignments").where("userId", "==", id).get(),
+    col("invitations").where("email", "==", user.email).get(),
+  ]);
+
+  const refs = [
+    col("users").doc(id),
+    ...assignmentSnap.docs.map((d) => d.ref),
+    ...inviteSnap.docs.map((d) => d.ref),
+  ];
+
+  // Firestore batches support up to 500 operations each
+  for (let i = 0; i < refs.length; i += 450) {
+    const batch = db.batch();
+    for (const ref of refs.slice(i, i + 450)) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+  }
+
+  return {
+    deletedAssignments: assignmentSnap.size,
+    deletedInvitations: inviteSnap.size,
+  };
+}
+
 // ============================================================================
 // INVITATIONS
 // ============================================================================

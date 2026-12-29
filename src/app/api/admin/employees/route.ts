@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { listAssignments, listUsers, updateUser } from "@/lib/store";
+import {
+  deleteUserCascade,
+  listAssignments,
+  listUsers,
+  updateUser,
+} from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
 import { isOverdue } from "@/lib/utils";
 
@@ -131,6 +136,45 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     return NextResponse.json(
       { error: "Failed to update employee." },
+      { status: 500 }
+    );
+  }
+}
+
+const deleteUserSchema = z.object({
+  userId: z.string().min(1),
+});
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const admin = await requireAdmin();
+    const body = await request.json();
+    const parsed = deleteUserSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Missing userId to delete." },
+        { status: 400 }
+      );
+    }
+
+    if (parsed.data.userId === admin.id) {
+      return NextResponse.json(
+        { error: "You cannot delete your own admin account." },
+        { status: 400 }
+      );
+    }
+
+    const result = await deleteUserCascade(parsed.data.userId);
+    return NextResponse.json({ ok: true, ...result });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg === "UNAUTHORIZED")
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (msg === "FORBIDDEN")
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    console.error("DELETE /api/admin/employees error:", err);
+    return NextResponse.json(
+      { error: "Failed to delete employee." },
       { status: 500 }
     );
   }
