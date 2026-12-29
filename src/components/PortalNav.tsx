@@ -8,6 +8,7 @@ import {
   BookOpen,
   Users,
   BarChart3,
+  ShieldAlert,
   LogOut,
   GraduationCap,
   Loader2,
@@ -45,6 +46,7 @@ export function PortalNav({ user }: PortalNavProps) {
   const adminLinks = [
     { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
     { href: "/admin/trainings", label: "Trainings & MCQs", icon: BookOpen },
+    { href: "/admin/phishing", label: "Phishing Sims", icon: ShieldAlert },
     { href: "/admin/employees", label: "Employees & Invites", icon: Users },
     { href: "/admin/reports", label: "Reports & Emails", icon: BarChart3 },
   ];

@@ -114,6 +114,63 @@ export interface EmailLogDoc {
   createdAt: string;
 }
 
+export interface PhishingSenderDoc {
+  id: string;
+  label: string;
+  fromName: string;
+  email: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  encryptedPass: string;
+  createdById: string;
+  createdAt: string;
+}
+
+export interface PhishingCampaignDoc {
+  id: string;
+  name: string;
+  senderId: string;
+  senderLabel: string;
+  senderEmail: string;
+  senderFromName: string;
+  subject: string;
+  bodyText: string;
+  linkLabel: string;
+  teachableTitle: string;
+  teachableMessage: string;
+  redFlags: string[];
+  remedialTrainingId: string | null;
+  remedialTrainingTitle: string | null;
+  remedialDueDays: number;
+  sendRemedialEmail: boolean;
+  totalTargeted: number;
+  totalSent: number;
+  totalFailed: number;
+  createdById: string;
+  sentAt: string;
+  createdAt: string;
+}
+
+export interface PhishingTargetDoc {
+  id: string; // unguessable tracking token
+  campaignId: string;
+  userId: string;
+  employeeName: string;
+  employeeEmail: string;
+  department: string;
+  deliveryStatus: "SENT" | "FAILED";
+  deliveryError: string | null;
+  sentAt: string;
+  openedAt: string | null;
+  openCount: number;
+  clickedAt: string | null;
+  clickCount: number;
+  lastUserAgent: string | null;
+  remedialAssignmentId: string | null;
+  remedialAssignedAt: string | null;
+}
+
 export function newId(): string {
   return crypto.randomBytes(12).toString("hex");
 }
@@ -461,4 +518,144 @@ export async function listEmailLogs(limit = 100): Promise<EmailLogDoc[]> {
     id: d.id,
     ...(d.data() as Omit<EmailLogDoc, "id">),
   }));
+}
+
+// ============================================================================
+// SIMULATED PHISHING SENDERS, CAMPAIGNS & TARGETS
+// ============================================================================
+
+export async function listPhishingSenders(): Promise<PhishingSenderDoc[]> {
+  const snap = await col("phishingSenders").get();
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PhishingSenderDoc, "id">),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getPhishingSenderById(
+  id: string
+): Promise<PhishingSenderDoc | null> {
+  const snap = await col("phishingSenders").doc(id).get();
+  if (!snap.exists) return null;
+  return { id: snap.id, ...(snap.data() as Omit<PhishingSenderDoc, "id">) };
+}
+
+export async function createPhishingSender(
+  data: Omit<PhishingSenderDoc, "id" | "createdAt">
+): Promise<PhishingSenderDoc> {
+  const id = newId();
+  const doc: PhishingSenderDoc = {
+    id,
+    ...data,
+    email: data.email.trim().toLowerCase(),
+    createdAt: new Date().toISOString(),
+  };
+  await col("phishingSenders").doc(id).set(doc);
+  return doc;
+}
+
+export async function deletePhishingSender(id: string): Promise<void> {
+  await col("phishingSenders").doc(id).delete();
+}
+
+export async function listPhishingCampaigns(): Promise<PhishingCampaignDoc[]> {
+  const snap = await col("phishingCampaigns").get();
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PhishingCampaignDoc, "id">),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getPhishingCampaignById(
+  id: string
+): Promise<PhishingCampaignDoc | null> {
+  const snap = await col("phishingCampaigns").doc(id).get();
+  if (!snap.exists) return null;
+  return { id: snap.id, ...(snap.data() as Omit<PhishingCampaignDoc, "id">) };
+}
+
+export async function createPhishingCampaign(
+  data: Omit<PhishingCampaignDoc, "id" | "createdAt">
+): Promise<PhishingCampaignDoc> {
+  const id = newId();
+  const doc: PhishingCampaignDoc = {
+    id,
+    ...data,
+    createdAt: new Date().toISOString(),
+  };
+  await col("phishingCampaigns").doc(id).set(doc);
+  return doc;
+}
+
+export async function updatePhishingCampaign(
+  id: string,
+  patch: Partial<Omit<PhishingCampaignDoc, "id" | "createdAt">>
+): Promise<void> {
+  await col("phishingCampaigns").doc(id).update(patch);
+}
+
+export async function deletePhishingCampaignCascade(id: string): Promise<void> {
+  const db = getDb();
+  const targetsSnap = await col("phishingTargets")
+    .where("campaignId", "==", id)
+    .get();
+  const refs = [
+    col("phishingCampaigns").doc(id),
+    ...targetsSnap.docs.map((d) => d.ref),
+  ];
+  for (let i = 0; i < refs.length; i += 450) {
+    const batch = db.batch();
+    for (const ref of refs.slice(i, i + 450)) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+  }
+}
+
+export async function createPhishingTarget(
+  data: PhishingTargetDoc
+): Promise<PhishingTargetDoc> {
+  await col("phishingTargets").doc(data.id).set(data);
+  return data;
+}
+
+export async function getPhishingTargetByToken(
+  token: string
+): Promise<PhishingTargetDoc | null> {
+  const snap = await col("phishingTargets").doc(token).get();
+  if (!snap.exists) return null;
+  return { id: snap.id, ...(snap.data() as Omit<PhishingTargetDoc, "id">) };
+}
+
+export async function updatePhishingTarget(
+  token: string,
+  patch: Partial<Omit<PhishingTargetDoc, "id" | "campaignId" | "userId">>
+): Promise<void> {
+  await col("phishingTargets").doc(token).update(patch);
+}
+
+export async function listPhishingTargets(): Promise<PhishingTargetDoc[]> {
+  const snap = await col("phishingTargets").get();
+  return snap.docs.map((d) => ({
+    id: d.id,
+    ...(d.data() as Omit<PhishingTargetDoc, "id">),
+  }));
+}
+
+export async function listPhishingTargetsByCampaign(
+  campaignId: string
+): Promise<PhishingTargetDoc[]> {
+  const snap = await col("phishingTargets")
+    .where("campaignId", "==", campaignId)
+    .get();
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PhishingTargetDoc, "id">),
+    }))
+    .sort((a, b) => a.employeeName.localeCompare(b.employeeName));
 }
