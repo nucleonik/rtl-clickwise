@@ -152,8 +152,8 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
-            Need an account? Ask your Security Administrator to send you an
-            invitation link.
+            Need an account or forgot your password? Contact your Security
+            Administrator for an invite or reset link.
           </div>
         </div>
       </div>

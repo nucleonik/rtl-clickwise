@@ -1,4 +1,10 @@
-import { listAssignments, listInvitations, listUsers } from "@/lib/store";
+import {
+  listAssignments,
+  listInvitations,
+  listPhishingTargets,
+  listUsers,
+} from "@/lib/store";
+import { calculateEmployeeRisk } from "@/lib/risk";
 import { isOverdue } from "@/lib/utils";
 import {
   EmployeesManagerClient,
@@ -10,17 +16,26 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminEmployeesPage() {
   const nowIso = new Date().toISOString();
-  const [users, invitations, allAssignments] = await Promise.all([
-    listUsers(),
-    listInvitations(100),
-    listAssignments(),
-  ]);
+  const [users, invitations, allAssignments, phishingTargets] =
+    await Promise.all([
+      listUsers(),
+      listInvitations(100),
+      listAssignments(),
+      listPhishingTargets(),
+    ]);
 
   const byUser = new Map<string, typeof allAssignments>();
   for (const a of allAssignments) {
     const arr = byUser.get(a.userId) || [];
     arr.push(a);
     byUser.set(a.userId, arr);
+  }
+
+  const phishByUser = new Map<string, typeof phishingTargets>();
+  for (const t of phishingTargets) {
+    const arr = phishByUser.get(t.userId) || [];
+    arr.push(t);
+    phishByUser.set(t.userId, arr);
   }
 
   const userRows: EmployeeSummaryRow[] = users.map((u) => {
@@ -43,6 +58,11 @@ export default async function AdminEmployeesPage() {
           )
         : null;
 
+    const risk =
+      u.role === "EMPLOYEE"
+        ? calculateEmployeeRisk(u, assignments, phishByUser.get(u.id) || [])
+        : null;
+
     return {
       id: u.id,
       email: u.email,
@@ -51,6 +71,8 @@ export default async function AdminEmployeesPage() {
       department: u.department || "Unassigned",
       isActive: u.isActive,
       createdAt: u.createdAt,
+      riskScore: risk ? risk.score : null,
+      riskLevel: risk ? risk.level : null,
       stats: {
         assigned,
         completed,

@@ -76,6 +76,7 @@ export function NavigationFeedback() {
   const isAuthPage =
     pathname === "/login" ||
     pathname.startsWith("/invite/") ||
+    pathname.startsWith("/reset-password/") ||
     pathname.startsWith("/p/");
 
   return (

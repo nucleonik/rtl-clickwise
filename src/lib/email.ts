@@ -1,7 +1,11 @@
 import nodemailer from "nodemailer";
 import { createEmailLog } from "./store";
 
-export type EmailType = "INVITE" | "TRAINING_ASSIGNED" | "REMINDER";
+export type EmailType =
+  | "INVITE"
+  | "TRAINING_ASSIGNED"
+  | "REMINDER"
+  | "PASSWORD_RESET";
 
 interface SendEmailInput {
   to: string;
@@ -254,5 +258,46 @@ export async function sendTrainingAssignedEmail(params: {
     text,
     type: params.isReminder ? "REMINDER" : "TRAINING_ASSIGNED",
     preview: params.trainingUrl,
+  });
+}
+
+export async function sendPasswordResetEmail(params: {
+  to: string;
+  name: string;
+  resetUrl: string;
+  expiresAt: Date;
+}) {
+  const org = getOrgName();
+  const expiryStr = params.expiresAt.toLocaleString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  const html = wrapEmailLayout(
+    "Reset Your Account Password",
+    `
+      <p>Hi ${params.name},</p>
+      <p>Your security administrator has sent you a password reset link for your <strong>${org}</strong> account.</p>
+      <p>Click the button below to choose a new password:</p>
+      <p style="margin:24px 0;">
+        <a href="${params.resetUrl}" style="display:inline-block; background:#2563eb; color:#ffffff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600;">Reset Password</a>
+      </p>
+      <p style="font-size:13px; color:#475569;">Or copy this link into your browser:<br/><a href="${params.resetUrl}">${params.resetUrl}</a></p>
+      <p style="font-size:13px; color:#64748b;">This link is single-use and expires on <strong>${expiryStr}</strong>. If you did not ask your administrator for a password reset, please notify IT Security immediately.</p>
+    `
+  );
+
+  const text = `Hi ${params.name},\n\nYour security administrator sent you a password reset link for ${org}.\nReset your password here: ${params.resetUrl}\nExpires: ${expiryStr}`;
+
+  return sendEmail({
+    to: params.to,
+    subject: `Password Reset Link — ${org}`,
+    html,
+    text,
+    type: "PASSWORD_RESET",
+    preview: params.resetUrl,
   });
 }

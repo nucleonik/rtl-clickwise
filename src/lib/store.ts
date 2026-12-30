@@ -114,6 +114,18 @@ export interface EmailLogDoc {
   createdAt: string;
 }
 
+export interface PasswordResetDoc {
+  id: string;
+  userId: string;
+  email: string;
+  tokenHash: string;
+  status: "PENDING" | "USED" | "EXPIRED" | "REVOKED";
+  expiresAt: string;
+  usedAt: string | null;
+  requestedByAdminId: string;
+  createdAt: string;
+}
+
 export interface PhishingSenderDoc {
   id: string;
   label: string;
@@ -658,4 +670,55 @@ export async function listPhishingTargetsByCampaign(
       ...(d.data() as Omit<PhishingTargetDoc, "id">),
     }))
     .sort((a, b) => a.employeeName.localeCompare(b.employeeName));
+}
+
+// ============================================================================
+// ADMIN-INITIATED PASSWORD RESETS
+// ============================================================================
+
+export async function revokePendingPasswordResetsForUser(
+  userId: string
+): Promise<void> {
+  const snap = await col("passwordResets").where("userId", "==", userId).get();
+  const batch = getDb().batch();
+  let count = 0;
+  for (const d of snap.docs) {
+    if (d.data().status === "PENDING") {
+      batch.update(d.ref, { status: "REVOKED" });
+      count++;
+    }
+  }
+  if (count > 0) await batch.commit();
+}
+
+export async function createPasswordReset(
+  data: Omit<PasswordResetDoc, "id" | "createdAt">
+): Promise<PasswordResetDoc> {
+  const id = newId();
+  const doc: PasswordResetDoc = {
+    id,
+    ...data,
+    createdAt: new Date().toISOString(),
+  };
+  await col("passwordResets").doc(id).set(doc);
+  return doc;
+}
+
+export async function getPasswordResetByTokenHash(
+  tokenHash: string
+): Promise<PasswordResetDoc | null> {
+  const snap = await col("passwordResets")
+    .where("tokenHash", "==", tokenHash)
+    .limit(1)
+    .get();
+  if (snap.empty) return null;
+  const d = snap.docs[0];
+  return { id: d.id, ...(d.data() as Omit<PasswordResetDoc, "id">) };
+}
+
+export async function updatePasswordReset(
+  id: string,
+  patch: Partial<Omit<PasswordResetDoc, "id" | "createdAt">>
+): Promise<void> {
+  await col("passwordResets").doc(id).update(patch);
 }

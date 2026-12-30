@@ -3,19 +3,22 @@ import { z } from "zod";
 import {
   deleteUserCascade,
   listAssignments,
+  listPhishingTargets,
   listUsers,
   updateUser,
 } from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
+import { calculateEmployeeRisk } from "@/lib/risk";
 import { isOverdue } from "@/lib/utils";
 
 export async function GET() {
   try {
     await requireAdmin();
 
-    const [users, assignments] = await Promise.all([
+    const [users, assignments, phishingTargets] = await Promise.all([
       listUsers(),
       listAssignments(),
+      listPhishingTargets(),
     ]);
 
     const byUser = new Map<string, typeof assignments>();
@@ -23,6 +26,13 @@ export async function GET() {
       const arr = byUser.get(a.userId) || [];
       arr.push(a);
       byUser.set(a.userId, arr);
+    }
+
+    const phishByUser = new Map<string, typeof phishingTargets>();
+    for (const t of phishingTargets) {
+      const arr = phishByUser.get(t.userId) || [];
+      arr.push(t);
+      phishByUser.set(t.userId, arr);
     }
 
     const formatted = users.map((u) => {
@@ -45,6 +55,15 @@ export async function GET() {
             )
           : null;
 
+      const risk =
+        u.role === "EMPLOYEE"
+          ? calculateEmployeeRisk(
+              u,
+              userAssignments,
+              phishByUser.get(u.id) || []
+            )
+          : null;
+
       return {
         id: u.id,
         email: u.email,
@@ -53,6 +72,8 @@ export async function GET() {
         department: u.department || "Unassigned",
         isActive: u.isActive,
         createdAt: u.createdAt,
+        riskScore: risk ? risk.score : null,
+        riskLevel: risk ? risk.level : null,
         stats: {
           assigned,
           completed,

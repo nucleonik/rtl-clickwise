@@ -12,6 +12,7 @@ import {
   UserCheck,
   UserX,
   Trash2,
+  KeyRound,
   AlertCircle,
   CheckCircle2,
   Loader2,
@@ -26,6 +27,8 @@ export interface EmployeeSummaryRow {
   department: string;
   isActive: boolean;
   createdAt: string;
+  riskScore: number | null;
+  riskLevel: "LOW" | "MEDIUM" | "HIGH" | null;
   stats: {
     assigned: number;
     completed: number;
@@ -79,6 +82,7 @@ export function EmployeesManagerClient({
   const [actionMessage, setActionMessage] = useState<{
     type: "success" | "error";
     text: string;
+    copyUrl?: string;
   } | null>(null);
 
   async function reloadData() {
@@ -219,6 +223,44 @@ export function EmployeesManagerClient({
         return;
       }
       await reloadData();
+    } finally {
+      setBusyActionId(null);
+    }
+  }
+
+  async function sendPasswordReset(user: EmployeeSummaryRow) {
+    const confirmed = window.confirm(
+      `Send a password reset link to ${user.name} (${user.email})?\n\nThe link will be single-use and valid for 24 hours.`
+    );
+    if (!confirmed) return;
+
+    setActionMessage(null);
+    setBusyActionId(`reset-${user.id}`);
+    try {
+      const res = await fetch("/api/admin/employees/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setActionMessage({
+          type: "error",
+          text: data.error || "Failed to send password reset link.",
+          copyUrl: data.resetUrl,
+        });
+        return;
+      }
+      setActionMessage({
+        type: "success",
+        text: `Password reset link emailed to ${user.email} (valid for 24 hours).`,
+        copyUrl: data.resetUrl,
+      });
+    } catch {
+      setActionMessage({
+        type: "error",
+        text: "Network error while sending password reset link.",
+      });
     } finally {
       setBusyActionId(null);
     }
@@ -460,13 +502,32 @@ export function EmployeesManagerClient({
             )}
             {actionMessage.text}
           </span>
-          <button
-            type="button"
-            onClick={() => setActionMessage(null)}
-            className="text-xs font-semibold hover:underline cursor-pointer"
-          >
-            Dismiss
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {actionMessage.copyUrl && (
+              <button
+                type="button"
+                onClick={() => copyLink("reset-url", actionMessage.copyUrl!)}
+                className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer"
+              >
+                {copiedId === "reset-url" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" /> Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" /> Copy Reset Link
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setActionMessage(null)}
+              className="text-xs font-semibold hover:underline cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
@@ -504,10 +565,11 @@ export function EmployeesManagerClient({
                   <th className="px-6 py-3">Employee</th>
                   <th className="px-6 py-3">Department</th>
                   <th className="px-6 py-3">Role</th>
-                  <th className="px-6 py-3">Trainings Completed</th>
+                  <th className="px-6 py-3">Risk Score</th>
+                  <th className="px-6 py-3">Trainings</th>
                   <th className="px-6 py-3">Avg Score</th>
                   <th className="px-6 py-3">Status</th>
-                  <th className="px-6 py-3 text-right">Action</th>
+                  <th className="px-6 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -533,6 +595,23 @@ export function EmployeesManagerClient({
                         {u.role}
                       </span>
                     </td>
+                    <td className="px-6 py-3.5">
+                      {u.riskScore !== null && u.riskLevel ? (
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            u.riskLevel === "HIGH"
+                              ? "bg-red-100 text-red-700"
+                              : u.riskLevel === "MEDIUM"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {u.riskScore}/100
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
                     <td className="px-6 py-3.5 text-slate-700">
                       <strong>{u.stats.completed}</strong> / {u.stats.assigned}
                       {u.stats.overdue > 0 && (
@@ -556,7 +635,28 @@ export function EmployeesManagerClient({
                       </span>
                     </td>
                     <td className="px-6 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
+                      <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
+                        {u.isActive && (
+                          <button
+                            type="button"
+                            disabled={busyActionId !== null}
+                            onClick={() => sendPasswordReset(u)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-60 cursor-pointer"
+                            title="Email a single-use password reset link to this user"
+                          >
+                            {busyActionId === `reset-${u.id}` ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                Sending...
+                              </>
+                            ) : (
+                              <>
+                                <KeyRound className="h-3.5 w-3.5" />
+                                Reset Password
+                              </>
+                            )}
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={busyActionId !== null}
