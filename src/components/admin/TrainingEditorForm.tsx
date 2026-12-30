@@ -48,6 +48,11 @@ export interface TrainingInitialData {
 }
 
 const CATEGORIES = [
+  "Identity & Access",
+  "Threat Awareness",
+  "Endpoint & Network",
+  "Data Protection",
+  "Governance & AI",
   "Phishing Defense",
   "Password Hygiene",
   "Social Engineering",
@@ -87,7 +92,7 @@ export function TrainingEditorForm({
     initialData?.description || ""
   );
   const [category, setCategory] = useState(
-    initialData?.category || "Phishing Defense"
+    initialData?.category || "Identity & Access"
   );
   const [youtubeUrl, setYoutubeUrl] = useState(initialData?.youtubeUrl || "");
   const [durationMinutes, setDurationMinutes] = useState(
