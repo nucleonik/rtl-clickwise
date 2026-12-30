@@ -11,9 +11,10 @@ import {
   CheckCircle2,
   Loader2,
 } from "lucide-react";
+import { SecurityLoadingOverlay } from "@/components/SecurityLoadingOverlay";
 
-const ORG_NAME =
-  process.env.NEXT_PUBLIC_ORG_NAME || "RTLShield";
+const RAW_ORG = process.env.NEXT_PUBLIC_ORG_NAME || "RTL Shield";
+const ORG_NAME = RAW_ORG.replace(/RTL\s*ClickWise/gi, "RTL Shield");
 
 interface InviteInfo {
   email: string;
@@ -37,7 +38,10 @@ export default function AcceptInvitePage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "creating" | "redirecting">(
+    "idle"
+  );
+  const submitting = phase !== "idle";
 
   useEffect(() => {
     async function validate() {
@@ -73,7 +77,7 @@ export default function AcceptInvitePage() {
       return;
     }
 
-    setSubmitting(true);
+    setPhase("creating");
     try {
       const res = await fetch(`/api/invites/accept/${token}`, {
         method: "POST",
@@ -83,19 +87,34 @@ export default function AcceptInvitePage() {
       const data = await res.json();
       if (!res.ok) {
         setSubmitError(data.error || "Could not complete registration.");
+        setPhase("idle");
         return;
       }
+      setPhase("redirecting");
       router.push(data.user.role === "ADMIN" ? "/admin" : "/dashboard");
       router.refresh();
     } catch {
       setSubmitError("Network error. Please try again.");
-    } finally {
-      setSubmitting(false);
+      setPhase("idle");
     }
   }
 
   return (
     <div className="min-h-screen flex flex-col justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4 py-12">
+      {submitting && (
+        <SecurityLoadingOverlay
+          title={
+            phase === "creating"
+              ? "Setting Up Your Account"
+              : "Loading Your Dashboard"
+          }
+          subtitle={
+            phase === "creating"
+              ? "Step 1 of 2 — Creating your RTL Shield profile..."
+              : "Step 2 of 2 — Loading your assigned security trainings..."
+          }
+        />
+      )}
       <div className="mx-auto w-full max-w-md">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 inline-flex items-center justify-center rounded-2xl bg-white px-5 py-3 shadow-lg">

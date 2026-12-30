@@ -3,21 +3,26 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Mail, AlertCircle, ArrowRight, Loader2 } from "lucide-react";
+import { SecurityLoadingOverlay } from "@/components/SecurityLoadingOverlay";
 
-const ORG_NAME =
-  process.env.NEXT_PUBLIC_ORG_NAME || "RTLShield";
+const RAW_ORG = process.env.NEXT_PUBLIC_ORG_NAME || "RTL Shield";
+const ORG_NAME = RAW_ORG.replace(/RTL\s*ClickWise/gi, "RTL Shield");
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "authenticating" | "redirecting">(
+    "idle"
+  );
+
+  const loading = phase !== "idle";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setLoading(true);
+    setPhase("authenticating");
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
@@ -27,19 +32,38 @@ export default function LoginPage() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Sign in failed.");
+        setPhase("idle");
         return;
       }
-      router.push(data.user.role === "ADMIN" ? "/admin" : "/dashboard");
+
+      // Keep the Lottie loading overlay active until the dashboard actually mounts
+      setPhase("redirecting");
+      const target = data.user.role === "ADMIN" ? "/admin" : "/dashboard";
+      router.push(target);
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
-    } finally {
-      setLoading(false);
+      setPhase("idle");
     }
   }
 
   return (
     <div className="min-h-screen flex flex-col justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4 py-12">
+      {loading && (
+        <SecurityLoadingOverlay
+          title={
+            phase === "authenticating"
+              ? "Verifying Your Credentials"
+              : "Loading Your Dashboard"
+          }
+          subtitle={
+            phase === "authenticating"
+              ? "Step 1 of 2 — Authenticating your secure session..."
+              : "Step 2 of 2 — Preparing your security awareness workspace..."
+          }
+        />
+      )}
+
       <div className="mx-auto w-full max-w-md">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 inline-flex items-center justify-center rounded-2xl bg-white px-5 py-3 shadow-lg">
