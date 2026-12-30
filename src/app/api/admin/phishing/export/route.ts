@@ -5,6 +5,7 @@ import {
   listPhishingTargetsByCampaign,
 } from "@/lib/store";
 import { requireAdmin } from "@/lib/auth";
+import { getTargetScore } from "@/lib/phishing-score";
 import { escapeCsvCell } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
       "Employee Name",
       "Employee Email",
       "Department",
+      "Employee Score (0-100)",
       "Risk Status",
       "Delivery Status",
       "Sent At",
@@ -40,11 +42,15 @@ export async function GET(request: NextRequest) {
 
     const rows = targets.map((t) => {
       const c = campaignMap.get(t.campaignId);
-      const risk = t.clickedAt
-        ? "HIGH RISK (CLICKED)"
-        : t.openedAt
-        ? "WARNING (OPENED)"
-        : "SAFE (NOT OPENED)";
+      const score = getTargetScore(t);
+      const risk =
+        t.deliveryStatus === "FAILED"
+          ? "SEND FAILED"
+          : t.clickedAt
+          ? "HIGH RISK (CLICKED)"
+          : t.openedAt
+          ? "WARNING (OPENED)"
+          : "SAFE (NOT OPENED)";
 
       return [
         c?.name || t.campaignId,
@@ -52,6 +58,7 @@ export async function GET(request: NextRequest) {
         t.employeeName,
         t.employeeEmail,
         t.department,
+        score ?? "",
         risk,
         t.deliveryStatus,
         t.sentAt,

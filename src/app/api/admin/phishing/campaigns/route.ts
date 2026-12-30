@@ -16,6 +16,7 @@ import {
 import { requireAdmin } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { getAppUrl } from "@/lib/email";
+import { computeCampaignStats } from "@/lib/phishing-score";
 
 const launchCampaignSchema = z.object({
   name: z.string().trim().min(2, "Campaign name is required.").max(150),
@@ -130,33 +131,11 @@ export async function GET() {
 
     const formatted = campaigns.map((c) => {
       const cTargets = targetsByCampaign.get(c.id) || [];
-      const delivered = cTargets.filter((t) => t.deliveryStatus === "SENT");
-      const clickedCount = delivered.filter((t) => Boolean(t.clickedAt)).length;
-      const openedCount = delivered.filter(
-        (t) => Boolean(t.openedAt) || Boolean(t.clickedAt)
-      ).length;
-      const safeCount = Math.max(0, delivered.length - openedCount);
-      const denom = delivered.length || 1;
+      const stats = computeCampaignStats(cTargets);
 
       return {
         ...c,
-        stats: {
-          deliveredCount: delivered.length,
-          openedCount,
-          clickedCount,
-          safeCount,
-          openRate:
-            delivered.length > 0 ? Math.round((openedCount / denom) * 100) : 0,
-          clickRate:
-            delivered.length > 0 ? Math.round((clickedCount / denom) * 100) : 0,
-          safeRate:
-            delivered.length > 0 ? Math.round((safeCount / denom) * 100) : 0,
-        },
-        targets: cTargets.sort((a, b) => {
-          const rank = (t: typeof a) =>
-            t.clickedAt ? 0 : t.openedAt ? 1 : 2;
-          return rank(a) - rank(b) || a.employeeName.localeCompare(b.employeeName);
-        }),
+        stats,
       };
     });
 

@@ -1,15 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ShieldAlert,
   Send,
-  Mail,
   Plus,
   Trash2,
   CheckCircle2,
-  AlertTriangle,
   Eye,
   MousePointerClick,
   ShieldCheck,
@@ -17,11 +16,13 @@ import {
   Loader2,
   AlertCircle,
   Sparkles,
-  ChevronDown,
-  ChevronUp,
   PlugZap,
   BookOpen,
+  Award,
+  ArrowRight,
+  Search,
 } from "lucide-react";
+import type { CampaignScoreStats } from "@/lib/phishing-score";
 import { formatDateTime } from "@/lib/utils";
 
 export interface PhishingSenderView {
@@ -35,23 +36,7 @@ export interface PhishingSenderView {
   createdAt: string;
 }
 
-export interface PhishingTargetView {
-  id: string;
-  employeeName: string;
-  employeeEmail: string;
-  department: string;
-  deliveryStatus: "SENT" | "FAILED";
-  deliveryError: string | null;
-  sentAt: string;
-  openedAt: string | null;
-  openCount: number;
-  clickedAt: string | null;
-  clickCount: number;
-  remedialAssignmentId: string | null;
-  remedialAssignedAt: string | null;
-}
-
-export interface PhishingCampaignView {
+export interface PhishingCampaignSummary {
   id: string;
   name: string;
   senderLabel: string;
@@ -65,16 +50,7 @@ export interface PhishingCampaignView {
   totalSent: number;
   totalFailed: number;
   sentAt: string;
-  stats: {
-    deliveredCount: number;
-    openedCount: number;
-    clickedCount: number;
-    safeCount: number;
-    openRate: number;
-    clickRate: number;
-    safeRate: number;
-  };
-  targets: PhishingTargetView[];
+  stats: CampaignScoreStats;
 }
 
 export interface TrainingSelectOption {
@@ -96,7 +72,8 @@ const STARTER_TEMPLATES = [
     id: "password-expiry",
     label: "IT Password Expiry",
     name: "Q1 IT Password Reset Simulation",
-    subject: "Action Required: Your Corporate Email Password Expires in 24 Hours",
+    subject:
+      "Action Required: Your Corporate Email Password Expires in 24 Hours",
     linkLabel: "Keep Current Password",
     bodyText: `Hi {{EMPLOYEE_NAME}},\n\nOur automated IT security check detected that your corporate email password is scheduled to expire within 24 hours. To prevent interruption to your email and VPN access, please confirm your account right away.\n\n{{PHISHING_LINK}}\n\nFailure to verify before 5:00 PM today will result in temporary account suspension.\n\nRegards,\nIT Helpdesk Operations`,
     redFlags: [
@@ -109,7 +86,8 @@ const STARTER_TEMPLATES = [
     id: "hr-policy",
     label: "HR Policy / Bonus Update",
     name: "HR Benefit & Policy Review Simulation",
-    subject: "Updated 2027 Employee Compensation & Leave Policy — Sign-Off Needed",
+    subject:
+      "Updated 2027 Employee Compensation & Leave Policy — Sign-Off Needed",
     linkLabel: "View Confidential HR Document",
     bodyText: `Hello {{EMPLOYEE_NAME}},\n\nHuman Resources has uploaded the revised Employee Compensation & Annual Leave Policy for your department. All staff members are required to review and acknowledge the document before Friday.\n\n{{PHISHING_LINK}}\n\nThank you for your prompt cooperation,\nHR Administration`,
     redFlags: [
@@ -133,26 +111,40 @@ const STARTER_TEMPLATES = [
   },
 ];
 
+function scoreBadgeStyle(score: number): string {
+  if (score >= 80) return "bg-emerald-100 text-emerald-800";
+  if (score >= 50) return "bg-amber-100 text-amber-800";
+  return "bg-red-100 text-red-700";
+}
+
+function scoreBarStyle(score: number): string {
+  if (score >= 80) return "bg-emerald-500";
+  if (score >= 50) return "bg-amber-500";
+  return "bg-red-500";
+}
+
 export function PhishingManagerClient({
   initialSenders,
   initialCampaigns,
+  initialOverallStats,
   trainings,
   employees,
   departments,
 }: {
   initialSenders: PhishingSenderView[];
-  initialCampaigns: PhishingCampaignView[];
+  initialCampaigns: PhishingCampaignSummary[];
+  initialOverallStats: CampaignScoreStats;
   trainings: TrainingSelectOption[];
   employees: EmployeeSelectOption[];
   departments: string[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"reports" | "compose" | "senders">("reports");
+  const [tab, setTab] = useState<"campaigns" | "compose" | "senders">(
+    "campaigns"
+  );
   const [senders, setSenders] = useState(initialSenders);
   const [campaigns, setCampaigns] = useState(initialCampaigns);
-  const [expandedId, setExpandedId] = useState<string | null>(
-    initialCampaigns[0]?.id || null
-  );
+  const [campaignSearch, setCampaignSearch] = useState("");
 
   // Global feedback banner
   const [banner, setBanner] = useState<{
@@ -194,7 +186,7 @@ export function PhishingManagerClient({
     "Oops! That was a Simulated Phishing Test"
   );
   const [teachableMessage, setTeachableMessage] = useState(
-    "Don't worry — no harm was done and no data was collected. This test was sent by your security team via RTLShield to help everyone recognize real phishing attempts."
+    "Don't worry — no harm was done and no data was collected. This test was sent by your security team via RTL Shield to help everyone recognize real phishing attempts."
   );
   const [redFlagsText, setRedFlagsText] = useState(
     STARTER_TEMPLATES[0].redFlags.join("\n")
@@ -202,20 +194,45 @@ export function PhishingManagerClient({
   const [launching, setLaunching] = useState(false);
   const [deletingCampId, setDeletingCampId] = useState<string | null>(null);
 
-  // Aggregate KPIs across all campaigns
-  const totalDelivered = campaigns.reduce(
-    (s, c) => s + c.stats.deliveredCount,
-    0
-  );
-  const totalOpened = campaigns.reduce((s, c) => s + c.stats.openedCount, 0);
-  const totalClicked = campaigns.reduce((s, c) => s + c.stats.clickedCount, 0);
-  const totalSafe = campaigns.reduce((s, c) => s + c.stats.safeCount, 0);
-  const overallOpenRate =
-    totalDelivered > 0 ? Math.round((totalOpened / totalDelivered) * 100) : 0;
-  const overallClickRate =
-    totalDelivered > 0 ? Math.round((totalClicked / totalDelivered) * 100) : 0;
-  const overallSafeRate =
-    totalDelivered > 0 ? Math.round((totalSafe / totalDelivered) * 100) : 0;
+  // Recompute Overall Phishing Score dynamically from current campaigns list
+  const overall = useMemo(() => {
+    if (campaigns === initialCampaigns) return initialOverallStats;
+    const delivered = campaigns.reduce((s, c) => s + c.stats.deliveredCount, 0);
+    const safe = campaigns.reduce((s, c) => s + c.stats.safeCount, 0);
+    const openedOnly = campaigns.reduce(
+      (s, c) => s + c.stats.openedOnlyCount,
+      0
+    );
+    const clicked = campaigns.reduce((s, c) => s + c.stats.clickedCount, 0);
+    const openedTotal = openedOnly + clicked;
+    const denom = delivered || 1;
+    const weightedScore =
+      delivered > 0
+        ? Math.round((safe * 100 + openedOnly * 60) / delivered)
+        : 100;
+    return {
+      deliveredCount: delivered,
+      safeCount: safe,
+      openedOnlyCount: openedOnly,
+      openedTotalCount: openedTotal,
+      clickedCount: clicked,
+      safeRate: delivered > 0 ? Math.round((safe / denom) * 100) : 0,
+      openRate: delivered > 0 ? Math.round((openedTotal / denom) * 100) : 0,
+      clickRate: delivered > 0 ? Math.round((clicked / denom) * 100) : 0,
+      campaignScore: weightedScore,
+    };
+  }, [campaigns, initialCampaigns, initialOverallStats]);
+
+  const filteredCampaigns = useMemo(() => {
+    const q = campaignSearch.trim().toLowerCase();
+    if (!q) return campaigns;
+    return campaigns.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.subject.toLowerCase().includes(q) ||
+        c.senderEmail.toLowerCase().includes(q)
+    );
+  }, [campaigns, campaignSearch]);
 
   async function reloadAll() {
     const [sRes, cRes] = await Promise.all([
@@ -382,15 +399,9 @@ export function PhishingManagerClient({
         return;
       }
 
-      setBanner({
-        type: "success",
-        text: `Campaign launched! Sent ${data.totalSent} of ${data.totalTargeted} simulated phishing email(s)${
-          data.totalFailed > 0 ? ` (${data.totalFailed} failed)` : ""
-        }.`,
-      });
-      await reloadAll();
-      setExpandedId(data.campaignId);
-      setTab("reports");
+      // Open the dedicated Campaign Report page immediately
+      router.push(`/admin/phishing/${data.campaignId}`);
+      router.refresh();
     } catch {
       setBanner({ type: "error", text: "Network error launching campaign." });
     } finally {
@@ -398,7 +409,7 @@ export function PhishingManagerClient({
     }
   }
 
-  async function handleDeleteCampaign(c: PhishingCampaignView) {
+  async function handleDeleteCampaign(c: PhishingCampaignSummary) {
     if (
       !window.confirm(
         `Delete phishing campaign "${c.name}" and all of its open/click tracking records?`
@@ -430,9 +441,9 @@ export function PhishingManagerClient({
             Simulated Phishing Campaigns
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Send controlled test phishing emails using demo sender accounts,
-            monitor opens &amp; link clicks, and auto-assign refresher training
-            to employees who click.
+            Track your organization&apos;s overall phishing score, compare
+            individual campaigns, and drill into any campaign to view every
+            employee&apos;s score.
           </p>
         </div>
 
@@ -442,7 +453,7 @@ export function PhishingManagerClient({
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
           >
             <Download className="h-4 w-4" />
-            Export CSV
+            Export All CSV
           </a>
           <button
             type="button"
@@ -455,65 +466,102 @@ export function PhishingManagerClient({
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {/* Overall Score + Summary KPI Strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase text-slate-500">
-              Test Emails Sent
+              Overall Phishing Score
             </span>
-            <Mail className="h-4 w-4 text-blue-600" />
+            <Award className="h-4 w-4 text-blue-600" />
           </div>
-          <div className="mt-2 text-3xl font-bold text-slate-900">
-            {totalDelivered}
+          <div className="mt-2 flex items-baseline gap-2.5">
+            <span className="text-3xl font-extrabold text-slate-900">
+              {overall.deliveredCount > 0 ? overall.campaignScore : "—"}
+              {overall.deliveredCount > 0 && (
+                <span className="text-sm font-medium text-slate-400">
+                  {" "}
+                  / 100
+                </span>
+              )}
+            </span>
+            {overall.deliveredCount > 0 && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${scoreBadgeStyle(
+                  overall.campaignScore
+                )}`}
+              >
+                {overall.campaignScore >= 80
+                  ? "Strong Resilience"
+                  : overall.campaignScore >= 50
+                  ? "Needs Improvement"
+                  : "High Vulnerability"}
+              </span>
+            )}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Across {campaigns.length} campaign(s)
+          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className={`h-full rounded-full ${scoreBarStyle(
+                overall.deliveredCount > 0 ? overall.campaignScore : 0
+              )}`}
+              style={{
+                width: `${
+                  overall.deliveredCount > 0
+                    ? Math.max(4, overall.campaignScore)
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            {campaigns.length} campaign(s) · {overall.deliveredCount} test
+            email(s) delivered
           </p>
         </div>
 
         <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase text-emerald-700">
-              Safe (Not Opened)
+              Safe (100 pts)
             </span>
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="mt-2 text-3xl font-bold text-emerald-700">
-            {overallSafeRate}%
+            {overall.safeRate}%
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            {totalSafe} of {totalDelivered} employees safe
+            {overall.safeCount} of {overall.deliveredCount} safe
           </p>
         </div>
 
         <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase text-amber-700">
-              Opened (Warning)
+              Opened (60 pts)
             </span>
             <Eye className="h-4 w-4 text-amber-600" />
           </div>
           <div className="mt-2 text-3xl font-bold text-amber-700">
-            {overallOpenRate}%
+            {overall.openRate}%
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            {totalOpened} opened email pixel
+            {overall.openedTotalCount} opened ({overall.openedOnlyCount} no
+            click)
           </p>
         </div>
 
         <div className="rounded-2xl border border-red-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase text-red-700">
-              Clicked Link (High Risk)
+              Clicked (0 pts)
             </span>
             <MousePointerClick className="h-4 w-4 text-red-600" />
           </div>
           <div className="mt-2 text-3xl font-bold text-red-600">
-            {overallClickRate}%
+            {overall.clickRate}%
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            {totalClicked} clicked simulated link
+            {overall.clickedCount} clicked link
           </p>
         </div>
       </div>
@@ -544,19 +592,19 @@ export function PhishingManagerClient({
         </div>
       )}
 
-      {/* Main Tabs Card */}
+      {/* Main Tabs Container */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="flex flex-wrap border-b border-slate-200 px-6 pt-3 gap-6">
           <button
             type="button"
-            onClick={() => setTab("reports")}
+            onClick={() => setTab("campaigns")}
             className={`pb-3 text-sm font-semibold border-b-2 transition cursor-pointer ${
-              tab === "reports"
+              tab === "campaigns"
                 ? "border-blue-600 text-blue-600"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
-            Campaign Reports ({campaigns.length})
+            Campaigns ({campaigns.length})
           </button>
           <button
             type="button"
@@ -582,9 +630,28 @@ export function PhishingManagerClient({
           </button>
         </div>
 
-        {/* ==================== TAB 1: REPORTS ==================== */}
-        {tab === "reports" && (
+        {/* ==================== TAB 1: CLEAN CAMPAIGNS DIRECTORY ==================== */}
+        {tab === "campaigns" && (
           <div className="p-6 space-y-4">
+            {campaigns.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative w-full sm:w-80">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={campaignSearch}
+                    onChange={(e) => setCampaignSearch(e.target.value)}
+                    placeholder="Search campaigns by name or subject..."
+                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <span className="text-xs text-slate-500">
+                  Click any campaign to inspect all employees &amp; individual
+                  scores.
+                </span>
+              </div>
+            )}
+
             {campaigns.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center">
                 <ShieldAlert className="mx-auto h-10 w-10 text-slate-400" />
@@ -593,8 +660,7 @@ export function PhishingManagerClient({
                 </h3>
                 <p className="mt-1 text-sm text-slate-500 max-w-md mx-auto">
                   First add a Demo Sender Account (Gmail + App Password), then
-                  draft and send your first simulated phishing test to your
-                  employees.
+                  draft and send your first simulated phishing campaign.
                 </p>
                 <div className="mt-5 flex justify-center gap-2">
                   <button
@@ -606,59 +672,86 @@ export function PhishingManagerClient({
                   >
                     {senders.length === 0
                       ? "1. Add Demo Sender Account"
-                      : "Draft First Phishing Test"}
+                      : "Draft First Phishing Campaign"}
                   </button>
                 </div>
               </div>
+            ) : filteredCampaigns.length === 0 ? (
+              <p className="text-center py-8 text-sm text-slate-500">
+                No campaigns match &ldquo;{campaignSearch}&rdquo;.
+              </p>
             ) : (
-              campaigns.map((c) => {
-                const isOpen = expandedId === c.id;
-                const openedOnlyCount = Math.max(
-                  0,
-                  c.stats.openedCount - c.stats.clickedCount
-                );
-                const denom = c.stats.deliveredCount || 1;
-                const clickedPct = Math.round(
-                  (c.stats.clickedCount / denom) * 100
-                );
-                const openedOnlyPct = Math.round(
-                  (openedOnlyCount / denom) * 100
-                );
-                const safePct = Math.max(0, 100 - clickedPct - openedOnlyPct);
+              <div className="grid grid-cols-1 gap-4">
+                {filteredCampaigns.map((c) => {
+                  const denom = c.stats.deliveredCount || 1;
+                  const clickedPct = Math.round(
+                    (c.stats.clickedCount / denom) * 100
+                  );
+                  const openedOnlyPct = Math.round(
+                    (c.stats.openedOnlyCount / denom) * 100
+                  );
+                  const safePct = Math.max(0, 100 - clickedPct - openedOnlyPct);
 
-                return (
-                  <div
-                    key={c.id}
-                    className="rounded-2xl border border-slate-200 bg-slate-50/50 overflow-hidden"
-                  >
-                    <div className="p-5 bg-white">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
+                  return (
+                    <div
+                      key={c.id}
+                      className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-blue-300 hover:shadow-md"
+                    >
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        {/* Left: Campaign Info */}
+                        <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-base font-bold text-slate-900">
+                            <Link
+                              href={`/admin/phishing/${c.id}`}
+                              className="text-base font-bold text-slate-900 hover:text-blue-600"
+                            >
                               {c.name}
-                            </h3>
-                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                              Sent {formatDateTime(c.sentAt)}
+                            </Link>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${scoreBadgeStyle(
+                                c.stats.campaignScore
+                              )}`}
+                            >
+                              Score: {c.stats.campaignScore} / 100
                             </span>
-                            {c.remedialTrainingTitle && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
-                                <BookOpen className="h-3 w-3" />
-                                Auto-Assigns: {c.remedialTrainingTitle}
-                              </span>
-                            )}
+                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                              {formatDateTime(c.sentAt)}
+                            </span>
                           </div>
-                          <p className="mt-1 text-xs text-slate-500">
+
+                          <p className="text-xs text-slate-500 truncate">
                             From: <strong>{c.senderFromName}</strong> &lt;
                             {c.senderEmail}&gt; · Subject:{" "}
                             <span className="text-slate-700">{c.subject}</span>
                           </p>
+
+                          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                              {c.stats.deliveredCount} Employee(s)
+                            </span>
+                            <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
+                              {c.stats.safeCount} Safe
+                            </span>
+                            <span className="rounded-md bg-amber-50 px-2 py-0.5 font-semibold text-amber-800">
+                              {c.stats.openedOnlyCount} Opened Only
+                            </span>
+                            <span className="rounded-md bg-red-50 px-2 py-0.5 font-semibold text-red-700">
+                              {c.stats.clickedCount} Clicked
+                            </span>
+                            {c.remedialTrainingTitle && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">
+                                <BookOpen className="h-3 w-3" />
+                                {c.remedialTrainingTitle}
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        {/* Right: Actions */}
+                        <div className="flex items-center gap-2 shrink-0">
                           <a
                             href={`/api/admin/phishing/export?campaignId=${c.id}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                           >
                             <Download className="h-3.5 w-3.5" />
                             CSV
@@ -667,7 +760,7 @@ export function PhishingManagerClient({
                             type="button"
                             disabled={deletingCampId === c.id}
                             onClick={() => handleDeleteCampaign(c)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60 cursor-pointer"
                           >
                             {deletingCampId === c.id ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -676,154 +769,38 @@ export function PhishingManagerClient({
                             )}
                             Delete
                           </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedId(isOpen ? null : c.id)
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                          <Link
+                            href={`/admin/phishing/${c.id}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap"
                           >
-                            {isOpen ? (
-                              <>
-                                Hide Details <ChevronUp className="h-3.5 w-3.5" />
-                              </>
-                            ) : (
-                              <>
-                                View Targets ({c.targets.length}){" "}
-                                <ChevronDown className="h-3.5 w-3.5" />
-                              </>
-                            )}
-                          </button>
+                            Open Report
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
                         </div>
                       </div>
 
-                      {/* Stacked Risk Progress Bar */}
-                      <div className="mt-4">
-                        <div className="flex flex-wrap justify-between gap-2 text-xs font-medium mb-1.5">
-                          <span className="text-emerald-700">
-                            Safe (Not Opened):{" "}
-                            <strong>{c.stats.safeCount}</strong> ({safePct}%)
-                          </span>
-                          <span className="text-amber-700">
-                            Opened Only: <strong>{openedOnlyCount}</strong> (
-                            {openedOnlyPct}%)
-                          </span>
-                          <span className="text-red-600">
-                            Clicked Link (High Risk):{" "}
-                            <strong>{c.stats.clickedCount}</strong> ({clickedPct}
-                            %)
-                          </span>
-                        </div>
-                        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className="bg-emerald-500 transition-all"
-                            style={{ width: `${safePct}%` }}
-                          />
-                          <div
-                            className="bg-amber-400 transition-all"
-                            style={{ width: `${openedOnlyPct}%` }}
-                          />
-                          <div
-                            className="bg-red-500 transition-all"
-                            style={{ width: `${clickedPct}%` }}
-                          />
-                        </div>
+                      {/* Compact Stacked Progress Bar */}
+                      <div className="mt-4 flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="bg-emerald-500 transition-all"
+                          style={{ width: `${safePct}%` }}
+                          title={`Safe: ${c.stats.safeCount} (${safePct}%)`}
+                        />
+                        <div
+                          className="bg-amber-400 transition-all"
+                          style={{ width: `${openedOnlyPct}%` }}
+                          title={`Opened Only: ${c.stats.openedOnlyCount} (${openedOnlyPct}%)`}
+                        />
+                        <div
+                          className="bg-red-500 transition-all"
+                          style={{ width: `${clickedPct}%` }}
+                          title={`Clicked Link: ${c.stats.clickedCount} (${clickedPct}%)`}
+                        />
                       </div>
                     </div>
-
-                    {/* Expanded Per-Employee Table */}
-                    {isOpen && (
-                      <div className="border-t border-slate-200 overflow-x-auto bg-white">
-                        <table className="w-full text-left text-sm">
-                          <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                            <tr>
-                              <th className="px-5 py-3">Employee</th>
-                              <th className="px-5 py-3">Status</th>
-                              <th className="px-5 py-3">Email Opened</th>
-                              <th className="px-5 py-3">Link Clicked</th>
-                              <th className="px-5 py-3">Remedial Training</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {c.targets.map((t) => (
-                              <tr key={t.id} className="hover:bg-slate-50/70">
-                                <td className="px-5 py-3">
-                                  <div className="font-semibold text-slate-900">
-                                    {t.employeeName}
-                                  </div>
-                                  <div className="text-xs text-slate-500">
-                                    {t.employeeEmail} · {t.department}
-                                  </div>
-                                  {t.deliveryStatus === "FAILED" && (
-                                    <div className="text-xs text-red-600 mt-0.5">
-                                      Delivery failed: {t.deliveryError}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="px-5 py-3">
-                                  {t.deliveryStatus === "FAILED" ? (
-                                    <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                                      Send Failed
-                                    </span>
-                                  ) : t.clickedAt ? (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
-                                      <AlertTriangle className="h-3 w-3" />
-                                      High Risk — Clicked Link
-                                    </span>
-                                  ) : t.openedAt ? (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                                      <Eye className="h-3 w-3" />
-                                      Warning — Opened
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                                      <CheckCircle2 className="h-3 w-3" />
-                                      Safe — Not Opened
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="px-5 py-3 text-xs text-slate-600">
-                                  {t.openedAt ? (
-                                    <>
-                                      {formatDateTime(t.openedAt)}
-                                      <span className="text-slate-400">
-                                        {" "}
-                                        ({t.openCount}×)
-                                      </span>
-                                    </>
-                                  ) : (
-                                    "—"
-                                  )}
-                                </td>
-                                <td className="px-5 py-3 text-xs text-slate-600">
-                                  {t.clickedAt ? (
-                                    <span className="font-semibold text-red-700">
-                                      {formatDateTime(t.clickedAt)} ({t.clickCount}
-                                      ×)
-                                    </span>
-                                  ) : (
-                                    "—"
-                                  )}
-                                </td>
-                                <td className="px-5 py-3 text-xs">
-                                  {t.remedialAssignedAt ? (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 font-semibold text-blue-700">
-                                      <BookOpen className="h-3 w-3" />
-                                      Auto-Assigned
-                                    </span>
-                                  ) : (
-                                    <span className="text-slate-400">—</span>
-                                  )}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
+                  );
+                })}
+              </div>
             )}
           </div>
         )}
@@ -1115,7 +1092,7 @@ export function PhishingManagerClient({
                     onChange={(e) => setSendRemedialEmail(e.target.checked)}
                     className="accent-blue-600"
                   />
-                  Also send an RTLShield training assignment email when
+                  Also send an RTL Shield training assignment email when
                   auto-enrolled
                 </label>
               )}
