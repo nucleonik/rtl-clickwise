@@ -537,16 +537,21 @@ export function PhishingManagerClient({
         <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase text-amber-700">
-              Opened (60 pts)
+              Opened Only (60 pts)
             </span>
             <Eye className="h-4 w-4 text-amber-600" />
           </div>
           <div className="mt-2 text-3xl font-bold text-amber-700">
-            {overall.openRate}%
+            {overall.deliveredCount > 0
+              ? Math.round(
+                  (overall.openedOnlyCount / overall.deliveredCount) * 100
+                )
+              : 0}
+            %
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            {overall.openedTotalCount} opened ({overall.openedOnlyCount} no
-            click)
+            {overall.openedOnlyCount} of {overall.deliveredCount} opened without
+            clicking
           </p>
         </div>
 
