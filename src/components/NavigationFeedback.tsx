@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 /**
  * Provides immediate navigation feedback when switching routes:
  *  1. Slim top progress bar
- *  2. Subtle skeleton overlay below the top bar while the server renders
+ *  2. Shimmer skeleton overlay below the top bar while the target route renders
  */
 export function NavigationFeedback() {
   const pathname = usePathname();
@@ -93,39 +93,60 @@ export function NavigationFeedback() {
       >
         {isAuthPage ? (
           <div className="flex items-center gap-3 rounded-xl border border-slate-900/10 bg-white px-6 py-4 shadow-xs">
-            <Loader2 className="h-4 w-4 animate-spin text-[#0369a1]" strokeWidth={1.5} />
+            <Loader2
+              className="h-4 w-4 animate-spin text-[#0369a1]"
+              strokeWidth={1.5}
+            />
             <span className="text-sm font-medium text-[#111827]">Loading</span>
           </div>
         ) : (
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-            <div className="flex items-center justify-between gap-4">
-              <div className="space-y-2">
-                <div className="h-6 w-52 rounded-lg bg-slate-900/8" />
-                <div className="h-4 w-72 max-w-[70vw] rounded-lg bg-slate-900/5" />
+          <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 pt-6 lg:py-8 space-y-6">
+            {/* Header shimmer */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="space-y-2.5">
+                <div className="h-7 w-56 sm:w-72 rounded-lg skeleton-shimmer" />
+                <div className="h-4 w-72 sm:w-96 max-w-[85vw] rounded-md skeleton-shimmer" />
               </div>
-              <div className="inline-flex items-center gap-2 rounded-lg border border-slate-900/10 bg-white px-3 py-1.5 text-xs font-medium text-[#4b5565]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0369a1]" strokeWidth={1.5} />
-                Loading
+              <div className="hidden sm:flex items-center gap-2">
+                <div className="h-10 w-28 rounded-lg skeleton-shimmer" />
+                <div className="h-10 w-32 rounded-lg skeleton-shimmer" />
               </div>
             </div>
 
+            {/* KPI cards shimmer */}
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-24 rounded-xl border border-slate-900/8 bg-white p-4 sm:p-5"
+                  className="rounded-xl border border-slate-900/8 bg-white p-4 sm:p-5 space-y-3"
                 >
-                  <div className="h-3 w-20 rounded bg-slate-900/8" />
-                  <div className="mt-4 h-7 w-14 rounded bg-slate-900/10" />
+                  <div className="h-3 w-24 rounded skeleton-shimmer" />
+                  <div className="h-8 w-20 rounded-md skeleton-shimmer" />
+                  <div className="h-3 w-32 max-w-full rounded skeleton-shimmer" />
                 </div>
               ))}
             </div>
 
-            <div className="rounded-xl border border-slate-900/8 bg-white p-5 space-y-3">
-              <div className="h-4 w-40 rounded bg-slate-900/8" />
-              <div className="h-12 w-full rounded-lg bg-[#eceff4]" />
-              <div className="h-12 w-full rounded-lg bg-[#eceff4]" />
-              <div className="h-12 w-full rounded-lg bg-[#eceff4]" />
+            {/* Main list/table panel shimmer */}
+            <div className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="h-5 w-44 rounded-md skeleton-shimmer" />
+                <div className="h-4 w-20 rounded skeleton-shimmer" />
+              </div>
+              <div className="space-y-3 pt-1">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-4 rounded-lg border border-slate-900/6 bg-[#f5f7fa]/60 p-3.5"
+                  >
+                    <div className="space-y-2 flex-1 min-w-0">
+                      <div className="h-4 w-48 max-w-[70%] rounded skeleton-shimmer" />
+                      <div className="h-3 w-64 max-w-[90%] rounded skeleton-shimmer" />
+                    </div>
+                    <div className="h-7 w-20 shrink-0 rounded-md skeleton-shimmer" />
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
