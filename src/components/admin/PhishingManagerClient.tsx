@@ -67,9 +67,22 @@ export interface EmployeeSelectOption {
   department: string;
 }
 
+const TEMPLATE_CATEGORIES = [
+  "All",
+  "IT & Access",
+  "HR & Payroll",
+  "Finance",
+  "Collaboration",
+  "Social Engineering",
+  "Office & Rewards",
+] as const;
+
+type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
+
 const STARTER_TEMPLATES = [
   {
     id: "password-expiry",
+    category: "IT & Access",
     label: "IT Password Expiry",
     name: "Q1 IT Password Reset Simulation",
     subject:
@@ -83,7 +96,53 @@ const STARTER_TEMPLATES = [
     ],
   },
   {
+    id: "mfa-reverify",
+    category: "IT & Access",
+    label: "MFA / 2FA Re-Verification",
+    name: "MFA Device Re-Verification Simulation",
+    subject:
+      "Security Notice: Re-Verify Your Multi-Factor Authentication Device Today",
+    linkLabel: "Re-Verify MFA Device",
+    bodyText: `Hi {{EMPLOYEE_NAME}},\n\nFollowing our scheduled identity server migration, your registered Multi-Factor Authentication (MFA) device needs to be re-synced to avoid sign-in lockouts tomorrow morning.\n\nPlease confirm your authenticator registration using the portal link below:\n\n{{PHISHING_LINK}}\n\nIf you do not complete re-verification within 12 hours, you will need to contact the helpdesk for manual recovery.\n\nThanks,\nIdentity & Access Management Team`,
+    redFlags: [
+      "Pressures you with a looming lockout ('within 12 hours') to rush past verification.",
+      "Legitimate MFA changes are managed directly through your official company SSO portal, not emailed links.",
+      "Inspect the actual sender address and hover over the button URL before clicking.",
+    ],
+  },
+  {
+    id: "mailbox-full",
+    category: "IT & Access",
+    label: "Mailbox Quota Full",
+    name: "Mailbox Storage Limit Simulation",
+    subject:
+      "Warning: Your Corporate Mailbox Has Reached 98% Storage Capacity",
+    linkLabel: "Expand Mailbox Storage",
+    bodyText: `Hello {{EMPLOYEE_NAME}},\n\nYour corporate email account has reached 98% of its allocated storage quota. Incoming messages will begin bouncing unless you increase your mailbox limit or archive older messages immediately.\n\nClick below to request an instant storage quota upgrade:\n\n{{PHISHING_LINK}}\n\nAutomated Mail Administration Service`,
+    redFlags: [
+      "Classic 'mailbox full' scare tactic claiming incoming emails will immediately bounce.",
+      "Unfamiliar sender address instead of your official internal IT or mail system.",
+      "Real storage limits are visible inside your email client settings — never via an external link.",
+    ],
+  },
+  {
+    id: "vpn-security-patch",
+    category: "IT & Access",
+    label: "Mandatory VPN / Security Patch",
+    name: "Critical VPN & Endpoint Patch Simulation",
+    subject:
+      "Mandatory Update: Critical Security Patch Required for Your Work Laptop",
+    linkLabel: "Install Security Update Now",
+    bodyText: `Hi {{EMPLOYEE_NAME}},\n\nIT Security has released an emergency VPN and endpoint patch to fix a high-severity vulnerability. All employees working remotely or in the office must apply this update before end of day.\n\nDownload and verify your device patch status here:\n\n{{PHISHING_LINK}}\n\nDevices not updated by 6:00 PM will lose corporate network access.\n\nBest,\nEndpoint Security Team`,
+    redFlags: [
+      "Threatens loss of network access by 6:00 PM to create panic and bypass critical thinking.",
+      "Software and VPN updates are pushed through official device management (MDM/Windows Update), not email links.",
+      "Check the sender domain carefully before trusting any IT security alert.",
+    ],
+  },
+  {
     id: "hr-policy",
+    category: "HR & Payroll",
     label: "HR Policy / Bonus Update",
     name: "HR Benefit & Policy Review Simulation",
     subject:
@@ -97,8 +156,54 @@ const STARTER_TEMPLATES = [
     ],
   },
   {
+    id: "payroll-direct-deposit",
+    category: "HR & Payroll",
+    label: "Payroll / Direct Deposit Alert",
+    name: "Payroll Direct Deposit Verification Simulation",
+    subject:
+      "Urgent: Confirm Your Direct Deposit Details Before This Month's Payroll Cut-Off",
+    linkLabel: "Verify Bank & Payroll Details",
+    bodyText: `Hi {{EMPLOYEE_NAME}},\n\nDuring our routine payroll verification ahead of this month's salary run, we flagged a mismatch in your direct deposit profile. To prevent a delay in receiving your upcoming paycheck, please review and confirm your banking details immediately.\n\n{{PHISHING_LINK}}\n\nChanges must be confirmed before 3:00 PM today to avoid being pushed to the next pay cycle.\n\nRegards,\nPayroll Operations`,
+    redFlags: [
+      "Uses fear of a delayed paycheck ('next pay cycle') to make you act without checking.",
+      "Always log in directly to your official HR/Payroll portal by typing its address yourself.",
+      "Verify any sudden banking or payroll alerts directly with HR via phone or internal chat.",
+    ],
+  },
+  {
+    id: "unpaid-invoice",
+    category: "Finance",
+    label: "Overdue Vendor Invoice",
+    name: "Overdue Vendor Invoice Approval Simulation",
+    subject:
+      "Overdue Invoice #INV-4082 — Immediate Department Approval Required",
+    linkLabel: "Review & Approve Invoice #INV-4082",
+    bodyText: `Hello {{EMPLOYEE_NAME}},\n\nAccounts Payable has received a final reminder for vendor invoice #INV-4082 (amount: $3,840.00), which is currently listed under your cost center and past due by 14 days.\n\nPlease review the attached breakdown and confirm approval so late fees are avoided:\n\n{{PHISHING_LINK}}\n\nThank you,\nAccounts Payable Desk`,
+    redFlags: [
+      "Generic invoice number and unexpected dollar amount meant to trigger curiosity or alarm.",
+      "Does not name a specific vendor, purchase order, or known internal finance contact.",
+      "Always verify unusual payment or invoice approvals through your official finance system.",
+    ],
+  },
+  {
+    id: "expense-reimbursement",
+    category: "Finance",
+    label: "Expense Report Rejected",
+    name: "Expense Reimbursement Action Simulation",
+    subject:
+      "Action Needed: Your Recent Expense Reimbursement Could Not Be Processed",
+    linkLabel: "Fix Expense Submission",
+    bodyText: `Hi {{EMPLOYEE_NAME}},\n\nYour recent travel/office expense reimbursement request was placed on hold because a receipt verification step is missing. Please review the flagged line item and re-submit so finance can release the funds this week.\n\n{{PHISHING_LINK}}\n\nFinance & Expense Processing`,
+    redFlags: [
+      "Creates curiosity even if you didn't submit an expense report ('Why is there an expense under my name?').",
+      "Sender email does not match your official finance or expense platform.",
+      "Hover over the link first and check your actual expense tool directly instead of clicking email links.",
+    ],
+  },
+  {
     id: "shared-doc",
-    label: "Shared Document / Invoice",
+    category: "Collaboration",
+    label: "Shared Document / File",
     name: "Shared File Verification Simulation",
     subject: "Reminder: Pending Document Shared With You for Approval",
     linkLabel: "Open Shared Document",
@@ -107,6 +212,63 @@ const STARTER_TEMPLATES = [
       "Vague message ('A colleague shared an urgent document') with no specific project or person named.",
       "Always hover over links to inspect the real domain before clicking.",
       "When unsure about a shared file, verify directly with the sender on Teams/Slack or phone.",
+    ],
+  },
+  {
+    id: "meeting-recording",
+    category: "Collaboration",
+    label: "Meeting Recording & Notes",
+    name: "Shared Meeting Recording Simulation",
+    subject: "New Meeting Recording & Action Items Shared With You",
+    linkLabel: "View Meeting Recording & Transcript",
+    bodyText: `Hi {{EMPLOYEE_NAME}},\n\nYou were mentioned in the action items from today's internal planning sync. The meeting transcript and video recording are now ready for your review.\n\nOpen the summary below to confirm your assigned follow-ups:\n\n{{PHISHING_LINK}}\n\nAutomated Meeting Assistant`,
+    redFlags: [
+      "Mentions vague 'action items' from an unnamed meeting to exploit curiosity.",
+      "Check if you actually attended or were invited to a meeting before clicking any recording link.",
+      "Verify the sender email and link destination — attackers frequently spoof meeting recap bots.",
+    ],
+  },
+  {
+    id: "missed-voicemail",
+    category: "Social Engineering",
+    label: "Missed Voicemail Audio",
+    name: "Missed Voicemail Notification Simulation",
+    subject: "New Voice Message Received (00:42) — Playback Ready",
+    linkLabel: "Play Voice Message (00:42)",
+    bodyText: `Hello {{EMPLOYEE_NAME}},\n\nYou have 1 new unread corporate voicemail message.\n\nCaller ID: Internal Extension (Unavailable)\nDuration: 00:42\nStatus: High Priority\n\nListen to the audio recording and view the auto-transcription here:\n\n{{PHISHING_LINK}}\n\nUnified Messaging System`,
+    redFlags: [
+      "Uses a short, mysterious voicemail ('00:42 — High Priority') to spark immediate curiosity.",
+      "No real caller name, phone number, or official corporate phone system domain.",
+      "Legitimate voicemail alerts come from your organization's verified telephony system.",
+    ],
+  },
+  {
+    id: "executive-urgent-favor",
+    category: "Social Engineering",
+    label: "Urgent Executive / CEO Request",
+    name: "Executive Impersonation (BEC) Simulation",
+    subject: "Quick Favor Needed Before My Next Meeting — Confidential",
+    linkLabel: "View Confidential Request Details",
+    bodyText: `Hi {{EMPLOYEE_NAME}},\n\nI'm stepping into a back-to-back client call and can't take phone calls right now, but I need you to handle an urgent confidential task for me in the next 30 minutes.\n\nI've put the short brief and vendor contact at the link below — please review it quietly and let me know once done.\n\n{{PHISHING_LINK}}\n\nThanks for handling this quickly.`,
+    redFlags: [
+      "Classic Business Email Compromise (BEC) tactic: authority + urgency + secrecy ('handle quietly').",
+      "Discourages phone verification ('can't take phone calls right now') to isolate the target.",
+      "Always verify unusual executive requests out-of-band via official Teams/Slack or a known phone number.",
+    ],
+  },
+  {
+    id: "office-delivery-survey",
+    category: "Office & Rewards",
+    label: "Parcel Delivery / Gift Voucher",
+    name: "Courier Delivery & Employee Voucher Simulation",
+    subject:
+      "Action Required: Confirm Your Details to Claim Your Q1 Office Delivery / Appreciation Voucher",
+    linkLabel: "Confirm Details & Claim Now",
+    bodyText: `Hi {{EMPLOYEE_NAME}},\n\nOur office logistics team attempted to dispatch your Q1 employee appreciation package and digital voucher, but your delivery confirmation is still pending.\n\nPlease verify your details below within 24 hours so your package isn't returned:\n\n{{PHISHING_LINK}}\n\nOffice Services & Culture Team`,
+    redFlags: [
+      "'Free gift/voucher' combined with a 24-hour deadline is a classic reward-based phishing lure.",
+      "Sender email is an external/unverified account rather than an official internal announcement.",
+      "Real company perks or deliveries are announced on official internal channels — verify before clicking.",
     ],
   },
 ];
@@ -165,6 +327,11 @@ export function PhishingManagerClient({
   const [busySenderId, setBusySenderId] = useState<string | null>(null);
 
   // Campaign composer state
+  const [activeTemplateId, setActiveTemplateId] = useState<string>(
+    STARTER_TEMPLATES[0].id
+  );
+  const [templateCategory, setTemplateCategory] =
+    useState<TemplateCategory>("All");
   const [campName, setCampName] = useState(STARTER_TEMPLATES[0].name);
   const [selectedSenderId, setSelectedSenderId] = useState(
     initialSenders[0]?.id || ""
@@ -253,7 +420,13 @@ export function PhishingManagerClient({
     router.refresh();
   }
 
+  const visibleTemplates = useMemo(() => {
+    if (templateCategory === "All") return STARTER_TEMPLATES;
+    return STARTER_TEMPLATES.filter((t) => t.category === templateCategory);
+  }, [templateCategory]);
+
   function applyTemplate(tpl: (typeof STARTER_TEMPLATES)[number]) {
+    setActiveTemplateId(tpl.id);
     setCampName(tpl.name);
     setSubject(tpl.subject);
     setLinkLabel(tpl.linkLabel);
@@ -830,22 +1003,72 @@ export function PhishingManagerClient({
             )}
 
             {/* Starter Templates */}
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">
-                <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-                Quick Starter Templates
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+                  Quick Starter Templates ({STARTER_TEMPLATES.length})
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {TEMPLATE_CATEGORIES.map((cat) => {
+                    const isActive = templateCategory === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setTemplateCategory(cat)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          isActive
+                            ? "bg-slate-900 text-white"
+                            : "bg-white text-slate-600 border border-slate-200 hover:border-slate-300 hover:text-slate-900"
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {STARTER_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => applyTemplate(tpl)}
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
-                  >
-                    {tpl.label}
-                  </button>
-                ))}
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleTemplates.map((tpl) => {
+                  const selected = activeTemplateId === tpl.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => applyTemplate(tpl)}
+                      className={`text-left rounded-lg border px-3 py-2.5 transition-all cursor-pointer ${
+                        selected
+                          ? "border-blue-500 bg-blue-50/90 ring-1 ring-blue-500/30 shadow-xs"
+                          : "border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/40"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-xs font-semibold ${
+                            selected ? "text-blue-900" : "text-slate-800"
+                          }`}
+                        >
+                          {tpl.label}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap ${
+                            selected
+                              ? "bg-blue-100 text-blue-700"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {tpl.category}
+                        </span>
+                      </div>
+                      <p className="mt-1 line-clamp-1 text-[11px] text-slate-500">
+                        {tpl.subject}
+                      </p>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
