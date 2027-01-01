@@ -38,6 +38,10 @@ export interface CampaignTargetDetailRow {
   openCount: number;
   clickedAt: string | null;
   clickCount: number;
+  scheduledSendAt?: string | null;
+  submittedAt?: string | null;
+  reportedAt?: string | null;
+  reportedBonusPoints?: number;
   remedialAssignmentId: string | null;
   remedialAssignedAt: string | null;
   remedialTrainingStatus: string | null;
@@ -486,10 +490,20 @@ export function CampaignDetailClient({
                         <span className="h-1.5 w-1.5 rounded-full bg-[#6b7487]" />
                         Send failed
                       </span>
+                    ) : t.status === "SCHEDULED" ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#0369a1]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#0369a1]" />
+                        Drip scheduled
+                      </span>
+                    ) : t.status === "REPORTED" ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#0369a1]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#0369a1]" />
+                        Reported (+{t.reportedBonusPoints || 20} pts)
+                      </span>
                     ) : t.status === "CLICKED" ? (
                       <span className="inline-flex items-center gap-1.5 font-medium text-red-700">
                         <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
-                        Clicked link
+                        {t.submittedAt ? "Clicked & submitted" : "Clicked link"}
                       </span>
                     ) : t.status === "OPENED" ? (
                       <span className="inline-flex items-center gap-1.5 font-medium text-amber-700">
@@ -596,10 +610,25 @@ export function CampaignDetailClient({
                             <span className="h-1.5 w-1.5 rounded-full bg-[#6b7487]" />
                             Send failed
                           </span>
+                        ) : t.status === "SCHEDULED" ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-[#0369a1]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#0369a1]" />
+                            Drip{" "}
+                            {t.scheduledSendAt
+                              ? formatDateTime(t.scheduledSendAt)
+                              : "queued"}
+                          </span>
+                        ) : t.status === "REPORTED" ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-[#0369a1]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#0369a1]" />
+                            Reported (+{t.reportedBonusPoints || 20} pts)
+                          </span>
                         ) : t.status === "CLICKED" ? (
                           <span className="inline-flex items-center gap-1.5 font-medium text-red-700">
                             <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
-                            Clicked link
+                            {t.submittedAt
+                              ? "Clicked & submitted"
+                              : "Clicked link"}
                           </span>
                         ) : t.status === "OPENED" ? (
                           <span className="inline-flex items-center gap-1.5 font-medium text-amber-700">

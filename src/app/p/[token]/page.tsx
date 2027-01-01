@@ -19,6 +19,7 @@ import {
 } from "@/lib/store";
 import { getAppUrl, sendTrainingAssignedEmail } from "@/lib/email";
 import { formatDate } from "@/lib/utils";
+import { SafeCredentialPrompt } from "@/components/phishing/SafeCredentialPrompt";
 
 export const dynamic = "force-dynamic";
 
@@ -143,7 +144,7 @@ export default async function PhishingTeachableMomentPage({
     campaign?.teachableTitle || "This was a simulated phishing test"
   ).replace(/!/g, "");
 
-  return (
+  const teachableMomentView = (
     <div className="min-h-screen bg-[#f5f7fa] px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-2xl">
         {/* Brand header */}
@@ -255,4 +256,21 @@ export default async function PhishingTeachableMomentPage({
       </div>
     </div>
   );
+
+  if (
+    campaign?.simulationType === "CREDENTIAL_CHECK" &&
+    !target.submittedAt
+  ) {
+    return (
+      <SafeCredentialPrompt
+        token={target.id}
+        employeeEmail={target.employeeEmail}
+        orgName={ORG_NAME}
+      >
+        {teachableMomentView}
+      </SafeCredentialPrompt>
+    );
+  }
+
+  return teachableMomentView;
 }

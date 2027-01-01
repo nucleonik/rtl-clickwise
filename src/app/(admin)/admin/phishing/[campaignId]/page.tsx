@@ -59,6 +59,10 @@ export default async function AdminPhishingCampaignDetailPage({
         openCount: t.openCount,
         clickedAt: t.clickedAt,
         clickCount: t.clickCount,
+        scheduledSendAt: t.scheduledSendAt || null,
+        submittedAt: t.submittedAt || null,
+        reportedAt: t.reportedAt || null,
+        reportedBonusPoints: t.reportedBonusPoints || 0,
         remedialAssignmentId: t.remedialAssignmentId,
         remedialAssignedAt: t.remedialAssignedAt,
         remedialTrainingStatus: remedialAssign?.status || null,
@@ -77,7 +81,7 @@ export default async function AdminPhishingCampaignDetailPage({
     { delivered: number; safe: number; openedOnly: number; clicked: number; scoreSum: number }
   >();
   for (const t of targets) {
-    if (t.status === "FAILED" || t.score === null) continue;
+    if (t.status === "FAILED" || t.status === "SCHEDULED" || t.score === null) continue;
     const entry = deptMap.get(t.department) || {
       delivered: 0,
       safe: 0,

@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { getSystemEmailSettings } from "@/lib/store";
+import {
+  getAutomationSettings,
+  getSystemEmailSettings,
+  listPhishingTargets,
+} from "@/lib/store";
 import { getOrgName } from "@/lib/email";
 import { EmailSettingsClient } from "@/components/admin/EmailSettingsClient";
 
@@ -10,7 +14,14 @@ export default async function AdminSettingsPage() {
   const user = await getCurrentUser();
   if (!user || user.role !== "ADMIN") redirect("/login");
 
-  const saved = await getSystemEmailSettings();
+  const [saved, automation, targets] = await Promise.all([
+    getSystemEmailSettings(),
+    getAutomationSettings(),
+    listPhishingTargets(),
+  ]);
+  const scheduledDripCount = targets.filter(
+    (t) => t.deliveryStatus === "SCHEDULED"
+  ).length;
 
   const rawFrom = process.env.EMAIL_FROM || "";
   const fromNameMatch = rawFrom.match(/^([^<]+)</);
@@ -46,6 +57,8 @@ export default async function AdminSettingsPage() {
           : null
       }
       envFallback={envFallback}
+      initialAutomation={automation}
+      scheduledDripCount={scheduledDripCount}
       adminEmail={user.email}
     />
   );

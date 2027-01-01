@@ -12,6 +12,7 @@ import {
   Copy,
   Check,
   Loader2,
+  FileText,
 } from "lucide-react";
 import { formatDate, formatDateTime, isOverdue } from "@/lib/utils";
 
@@ -159,6 +160,13 @@ export function ReportsClient({
         </div>
 
         <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
+          <Link
+            href="/admin/reports/executive"
+            className="col-span-2 sm:col-span-1 inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-900/12 bg-white px-3.5 text-sm font-medium text-[#111827] hover:bg-[#eceff4]"
+          >
+            <FileText className="h-4 w-4 text-[#0369a1]" strokeWidth={1.5} />
+            <span>Executive PDF</span>
+          </Link>
           <button
             type="button"
             disabled={sendingTarget !== null}

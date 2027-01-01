@@ -101,6 +101,7 @@ export interface AssignmentDoc {
   bestScorePercent: number | null;
   certificateCode: string | null;
   attempts: QuizAttemptDoc[];
+  remindersSent?: number[]; // e.g. [30, 15, 7, 3] days-before-due milestones already emailed
 }
 
 export interface EmailLogDoc {
@@ -152,6 +153,8 @@ export interface PhishingSenderDoc {
   createdAt: string;
 }
 
+export type PhishingSimulationType = "LINK" | "CREDENTIAL_CHECK" | "ATTACHMENT";
+
 export interface PhishingCampaignDoc {
   id: string;
   name: string;
@@ -162,6 +165,9 @@ export interface PhishingCampaignDoc {
   subject: string;
   bodyText: string;
   linkLabel: string;
+  simulationType?: PhishingSimulationType;
+  attachmentName?: string | null;
+  dripDays?: number; // 0 = immediate, >0 = spread randomly across N days
   teachableTitle: string;
   teachableMessage: string;
   redFlags: string[];
@@ -171,6 +177,7 @@ export interface PhishingCampaignDoc {
   sendRemedialEmail: boolean;
   totalTargeted: number;
   totalSent: number;
+  totalScheduled?: number;
   totalFailed: number;
   createdById: string;
   sentAt: string;
@@ -184,16 +191,78 @@ export interface PhishingTargetDoc {
   employeeName: string;
   employeeEmail: string;
   department: string;
-  deliveryStatus: "SENT" | "FAILED";
+  deliveryStatus: "SENT" | "FAILED" | "SCHEDULED";
   deliveryError: string | null;
+  scheduledSendAt?: string | null;
   sentAt: string;
   openedAt: string | null;
   openCount: number;
   clickedAt: string | null;
   clickCount: number;
+  submittedAt?: string | null; // safe credential-check submission (no password stored)
+  reportedAt?: string | null; // employee reported phishing via Report Phishing button
+  reportedBonusPoints?: number;
   lastUserAgent: string | null;
   remedialAssignmentId: string | null;
   remedialAssignedAt: string | null;
+}
+
+export interface PhishingReportDoc {
+  id: string;
+  userId: string;
+  employeeName: string;
+  employeeEmail: string;
+  department: string;
+  subject: string;
+  senderInfo: string;
+  notes: string;
+  matchedCampaignId: string | null;
+  matchedCampaignName: string | null;
+  matchedTargetToken: string | null;
+  isSimulatedMatch: boolean;
+  bonusPointsAwarded: number;
+  createdAt: string;
+}
+
+export interface PolicyDoc {
+  id: string;
+  title: string;
+  category: string;
+  version: string;
+  summary: string;
+  content: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  dueDate: string | null;
+  createdById: string;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PolicyAckDoc {
+  id: string; // `${userId}_${policyId}_v${version}`
+  policyId: string;
+  policyTitle: string;
+  policyVersion: string;
+  userId: string;
+  employeeName: string;
+  employeeEmail: string;
+  department: string;
+  signatureName: string;
+  acknowledgedAt: string;
+  userAgent: string | null;
+  ipAddress: string | null;
+}
+
+export interface AutomationSettingsDoc {
+  id: "automation";
+  autoRemindersEnabled: boolean;
+  reminderDays: number[]; // e.g. [30, 15, 7, 3]
+  lastReminderRunAt: string | null;
+  lastReminderCount: number;
+  lastDripRunAt: string | null;
+  lastDripSentCount: number;
+  updatedAt: string;
 }
 
 export function newId(): string {
@@ -763,4 +832,208 @@ export async function saveSystemEmailSettings(
 
 export async function deleteSystemEmailSettings(): Promise<void> {
   await col("settings").doc("system_email").delete();
+}
+
+// ============================================================================
+// AUTOMATION SETTINGS (REMINDERS & DRIP SCHEDULER)
+// ============================================================================
+
+export const DEFAULT_REMINDER_DAYS = [30, 15, 7, 3];
+
+export async function getAutomationSettings(): Promise<AutomationSettingsDoc> {
+  const snap = await col("settings").doc("automation").get();
+  if (!snap.exists) {
+    return {
+      id: "automation",
+      autoRemindersEnabled: true,
+      reminderDays: [...DEFAULT_REMINDER_DAYS],
+      lastReminderRunAt: null,
+      lastReminderCount: 0,
+      lastDripRunAt: null,
+      lastDripSentCount: 0,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  const d = snap.data() as Partial<AutomationSettingsDoc>;
+  return {
+    id: "automation",
+    autoRemindersEnabled: d.autoRemindersEnabled ?? true,
+    reminderDays:
+      Array.isArray(d.reminderDays) && d.reminderDays.length > 0
+        ? d.reminderDays
+        : [...DEFAULT_REMINDER_DAYS],
+    lastReminderRunAt: d.lastReminderRunAt ?? null,
+    lastReminderCount: d.lastReminderCount ?? 0,
+    lastDripRunAt: d.lastDripRunAt ?? null,
+    lastDripSentCount: d.lastDripSentCount ?? 0,
+    updatedAt: d.updatedAt ?? new Date().toISOString(),
+  };
+}
+
+export async function saveAutomationSettings(
+  patch: Partial<Omit<AutomationSettingsDoc, "id">>
+): Promise<AutomationSettingsDoc> {
+  const current = await getAutomationSettings();
+  const next: AutomationSettingsDoc = {
+    ...current,
+    ...patch,
+    id: "automation",
+    updatedAt: new Date().toISOString(),
+  };
+  await col("settings").doc("automation").set(next);
+  return next;
+}
+
+// ============================================================================
+// EMPLOYEE PHISHING REPORTS
+// ============================================================================
+
+export async function createPhishingReport(
+  data: Omit<PhishingReportDoc, "id" | "createdAt">
+): Promise<PhishingReportDoc> {
+  const id = newId();
+  const doc: PhishingReportDoc = {
+    id,
+    ...data,
+    createdAt: new Date().toISOString(),
+  };
+  await col("phishingReports").doc(id).set(doc);
+  return doc;
+}
+
+export async function listPhishingReports(
+  maxRows = 200
+): Promise<PhishingReportDoc[]> {
+  const snap = await col("phishingReports").get();
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PhishingReportDoc, "id">),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, maxRows);
+}
+
+export async function listPhishingReportsByUser(
+  userId: string
+): Promise<PhishingReportDoc[]> {
+  const snap = await col("phishingReports")
+    .where("userId", "==", userId)
+    .get();
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PhishingReportDoc, "id">),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function listPhishingTargetsByUser(
+  userId: string
+): Promise<PhishingTargetDoc[]> {
+  const snap = await col("phishingTargets")
+    .where("userId", "==", userId)
+    .get();
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PhishingTargetDoc, "id">),
+    }))
+    .sort((a, b) => b.sentAt.localeCompare(a.sentAt));
+}
+
+// ============================================================================
+// POLICY MANAGEMENT & DIGITAL SIGN-OFF (COMPLIANCE)
+// ============================================================================
+
+export function makePolicyAckId(
+  userId: string,
+  policyId: string,
+  version: string
+): string {
+  const safeVer = version.replace(/[^a-zA-Z0-9._-]/g, "_");
+  return `${userId}_${policyId}_v${safeVer}`;
+}
+
+export async function listPolicies(): Promise<PolicyDoc[]> {
+  const snap = await col("policies").get();
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PolicyDoc, "id">),
+    }))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function getPolicyById(id: string): Promise<PolicyDoc | null> {
+  const snap = await col("policies").doc(id).get();
+  if (!snap.exists) return null;
+  return { id: snap.id, ...(snap.data() as Omit<PolicyDoc, "id">) };
+}
+
+export async function createPolicy(
+  data: Omit<PolicyDoc, "id" | "createdAt" | "updatedAt">
+): Promise<PolicyDoc> {
+  const id = newId();
+  const now = new Date().toISOString();
+  const doc: PolicyDoc = {
+    id,
+    ...data,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await col("policies").doc(id).set(doc);
+  return doc;
+}
+
+export async function updatePolicy(
+  id: string,
+  patch: Partial<Omit<PolicyDoc, "id" | "createdAt">>
+): Promise<void> {
+  await col("policies")
+    .doc(id)
+    .update({ ...patch, updatedAt: new Date().toISOString() });
+}
+
+export async function deletePolicy(id: string): Promise<void> {
+  const acks = await col("policyAcknowledgments")
+    .where("policyId", "==", id)
+    .get();
+  const batch = getDb().batch();
+  acks.docs.forEach((d) => batch.delete(d.ref));
+  batch.delete(col("policies").doc(id));
+  await batch.commit();
+}
+
+export async function listPolicyAcks(): Promise<PolicyAckDoc[]> {
+  const snap = await col("policyAcknowledgments").get();
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PolicyAckDoc, "id">),
+    }))
+    .sort((a, b) => b.acknowledgedAt.localeCompare(a.acknowledgedAt));
+}
+
+export async function listPolicyAcksByUser(
+  userId: string
+): Promise<PolicyAckDoc[]> {
+  const snap = await col("policyAcknowledgments")
+    .where("userId", "==", userId)
+    .get();
+  return snap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PolicyAckDoc, "id">),
+    }))
+    .sort((a, b) => b.acknowledgedAt.localeCompare(a.acknowledgedAt));
+}
+
+export async function upsertPolicyAck(
+  data: Omit<PolicyAckDoc, "id">
+): Promise<PolicyAckDoc> {
+  const id = makePolicyAckId(data.userId, data.policyId, data.policyVersion);
+  const doc: PolicyAckDoc = { id, ...data };
+  await col("policyAcknowledgments").doc(id).set(doc);
+  return doc;
 }

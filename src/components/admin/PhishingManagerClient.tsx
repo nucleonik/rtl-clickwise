@@ -45,6 +45,9 @@ export interface PhishingCampaignSummary {
   senderEmail: string;
   senderFromName: string;
   subject: string;
+  simulationType?: "LINK" | "CREDENTIAL_CHECK" | "ATTACHMENT";
+  attachmentName?: string | null;
+  dripDays?: number;
   remedialTrainingId: string | null;
   remedialTrainingTitle: string | null;
   remedialDueDays: number;
@@ -53,6 +56,20 @@ export interface PhishingCampaignSummary {
   totalFailed: number;
   sentAt: string;
   stats: CampaignScoreStats;
+}
+
+export interface PhishingReportView {
+  id: string;
+  employeeName: string;
+  employeeEmail: string;
+  department: string;
+  subject: string;
+  senderInfo: string;
+  notes: string;
+  matchedCampaignName: string | null;
+  isSimulatedMatch: boolean;
+  bonusPointsAwarded: number;
+  createdAt: string;
 }
 
 export interface TrainingSelectOption {
@@ -291,6 +308,7 @@ export function PhishingManagerClient({
   initialSenders,
   initialCampaigns,
   initialOverallStats,
+  initialReports = [],
   trainings,
   employees,
   departments,
@@ -298,17 +316,20 @@ export function PhishingManagerClient({
   initialSenders: PhishingSenderView[];
   initialCampaigns: PhishingCampaignSummary[];
   initialOverallStats: CampaignScoreStats;
+  initialReports?: PhishingReportView[];
   trainings: TrainingSelectOption[];
   employees: EmployeeSelectOption[];
   departments: string[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"campaigns" | "compose" | "senders">(
-    "campaigns"
-  );
+  const [tab, setTab] = useState<
+    "campaigns" | "compose" | "reports" | "senders"
+  >("campaigns");
   const [senders, setSenders] = useState(initialSenders);
   const [campaigns, setCampaigns] = useState(initialCampaigns);
+  const [reports, setReports] = useState<PhishingReportView[]>(initialReports);
   const [campaignSearch, setCampaignSearch] = useState("");
+  const [runningDrip, setRunningDrip] = useState(false);
 
   // Global feedback banner
   const [banner, setBanner] = useState<{
@@ -340,6 +361,13 @@ export function PhishingManagerClient({
   );
   const [subject, setSubject] = useState(STARTER_TEMPLATES[0].subject);
   const [linkLabel, setLinkLabel] = useState(STARTER_TEMPLATES[0].linkLabel);
+  const [simulationType, setSimulationType] = useState<
+    "LINK" | "CREDENTIAL_CHECK" | "ATTACHMENT"
+  >("LINK");
+  const [attachmentName, setAttachmentName] = useState(
+    "Q1_Confidential_Review.pdf"
+  );
+  const [dripDays, setDripDays] = useState<number>(0);
   const [bodyText, setBodyText] = useState(() =>
     plainTextToEmailHtml(STARTER_TEMPLATES[0].bodyText)
   );
@@ -420,8 +448,35 @@ export function PhishingManagerClient({
     if (cRes.ok) {
       const d = await cRes.json();
       setCampaigns(d.campaigns);
+      if (Array.isArray(d.reports)) setReports(d.reports);
     }
     router.refresh();
+  }
+
+  async function handleRunDripNow() {
+    setRunningDrip(true);
+    setBanner(null);
+    try {
+      const res = await fetch("/api/cron/automation?task=drip", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setBanner({
+          type: "error",
+          text: data.error || "Failed to process scheduled drip queue.",
+        });
+        return;
+      }
+      const d = data.drip;
+      setBanner({
+        type: "success",
+        text: `Drip queue checked (${d.checked} scheduled): ${d.sent} due email(s) sent, ${d.remainingScheduled} waiting for future send windows.`,
+      });
+      await reloadAll();
+    } finally {
+      setRunningDrip(false);
+    }
   }
 
   const visibleTemplates = useMemo(() => {
@@ -555,6 +610,10 @@ export function PhishingManagerClient({
           subject,
           bodyText,
           linkLabel,
+          simulationType,
+          attachmentName:
+            simulationType === "ATTACHMENT" ? attachmentName : null,
+          dripDays: Number(dripDays),
           teachableTitle,
           teachableMessage,
           redFlags,
@@ -802,6 +861,20 @@ export function PhishingManagerClient({
           </button>
           <button
             type="button"
+            onClick={() => setTab("reports")}
+            className={`pb-3 text-sm font-medium border-b-2 whitespace-nowrap cursor-pointer ${
+              tab === "reports"
+                ? "border-[#0369a1] text-[#111827]"
+                : "border-transparent text-[#6b7487] hover:text-[#111827]"
+            }`}
+          >
+            Reported emails{" "}
+            <span className="ml-1 font-mono text-xs text-[#6b7487] tabular-nums">
+              {reports.length}
+            </span>
+          </button>
+          <button
+            type="button"
             onClick={() => setTab("senders")}
             className={`pb-3 text-sm font-medium border-b-2 whitespace-nowrap cursor-pointer ${
               tab === "senders"
@@ -834,9 +907,26 @@ export function PhishingManagerClient({
                     className="h-10 w-full rounded-lg border border-slate-900/15 bg-white pl-9 pr-3 text-sm text-[#111827] placeholder:text-[#6b7487]/80 focus:border-[#0369a1]"
                   />
                 </div>
-                <span className="text-xs text-[#6b7487]">
-                  Open any campaign to inspect employee scores
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {campaigns.some((c) => c.stats.scheduledCount > 0) && (
+                    <button
+                      type="button"
+                      disabled={runningDrip}
+                      onClick={handleRunDripNow}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0369a1]/30 bg-[#0369a1]/[0.06] px-3 text-xs font-medium text-[#0369a1] hover:bg-[#0369a1]/12 disabled:opacity-60 cursor-pointer"
+                    >
+                      {runningDrip && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
+                      )}
+                      <span>
+                        {runningDrip ? "Dispatching" : "Dispatch due drips now"}
+                      </span>
+                    </button>
+                  )}
+                  <span className="text-xs text-[#6b7487]">
+                    Open any campaign to inspect employee scores
+                  </span>
+                </div>
               </div>
             )}
 
@@ -922,17 +1012,34 @@ export function PhishingManagerClient({
 
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 text-xs font-mono tabular-nums">
                             <span className="text-[#4b5565]">
-                              {c.stats.deliveredCount} targeted
+                              {c.stats.deliveredCount} sent
                             </span>
+                            {c.stats.scheduledCount > 0 && (
+                              <span className="rounded bg-[#0369a1]/10 px-1.5 py-0.5 text-[#0369a1]">
+                                {c.stats.scheduledCount} drip queued
+                              </span>
+                            )}
                             <span className="text-emerald-700">
                               {c.stats.safeCount} safe
                             </span>
+                            {c.stats.reportedCount > 0 && (
+                              <span className="text-[#0369a1] font-medium">
+                                {c.stats.reportedCount} reported
+                              </span>
+                            )}
                             <span className="text-amber-700">
                               {c.stats.openedOnlyCount} opened
                             </span>
                             <span className="text-red-700">
                               {c.stats.clickedCount} clicked
                             </span>
+                            {c.simulationType && c.simulationType !== "LINK" && (
+                              <span className="rounded bg-[#eceff4] px-2 py-0.5 font-sans text-[#4b5565]">
+                                {c.simulationType === "CREDENTIAL_CHECK"
+                                  ? "Safe login check"
+                                  : "Simulated attachment"}
+                              </span>
+                            )}
                             {c.remedialTrainingTitle && (
                               <span className="inline-flex items-center gap-1 rounded bg-[#eceff4] px-2 py-0.5 font-sans font-medium text-[#4b5565]">
                                 <BookOpen className="h-3 w-3 text-[#0369a1]" strokeWidth={1.5} />
@@ -1132,7 +1239,7 @@ export function PhishingManagerClient({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700">
+                <label className="block text-sm font-medium text-[#111827]">
                   Tracking Link / Button Text *
                 </label>
                 <input
@@ -1141,8 +1248,77 @@ export function PhishingManagerClient({
                   value={linkLabel}
                   onChange={(e) => setLinkLabel(e.target.value)}
                   placeholder="e.g., Verify Account Now"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                  className="mt-1 h-10 w-full rounded-lg border border-slate-900/15 px-3 text-sm focus:border-[#0369a1]"
                 />
+              </div>
+            </div>
+
+            {/* Simulation Type & Drip Schedule Controls */}
+            <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-900/8 bg-[#f5f7fa] p-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-[#4b5565]">
+                  Simulation type
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { id: "LINK", label: "Standard link" },
+                    { id: "CREDENTIAL_CHECK", label: "Safe login check" },
+                    { id: "ATTACHMENT", label: "Attachment card" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        setSimulationType(
+                          opt.id as "LINK" | "CREDENTIAL_CHECK" | "ATTACHMENT"
+                        )
+                      }
+                      className={`h-9 rounded-lg border px-2 text-xs font-medium cursor-pointer ${
+                        simulationType === opt.id
+                          ? "border-[#0369a1] bg-[#0369a1]/[0.08] text-[#0369a1]"
+                          : "border-slate-900/10 bg-white text-[#4b5565] hover:text-[#111827]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {simulationType === "CREDENTIAL_CHECK" && (
+                  <p className="text-xs text-[#6b7487]">
+                    Displays a safe corporate sign-in awareness check before the teachable moment. No typed passwords are ever transmitted or stored.
+                  </p>
+                )}
+                {simulationType === "ATTACHMENT" && (
+                  <div className="pt-1">
+                    <input
+                      type="text"
+                      value={attachmentName}
+                      onChange={(e) => setAttachmentName(e.target.value)}
+                      placeholder="Q1_Confidential_Review.pdf"
+                      className="h-9 w-full rounded-lg border border-slate-900/15 bg-white px-3 font-mono text-xs text-[#111827]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-[#4b5565]">
+                  Delivery schedule (drip spread)
+                </label>
+                <select
+                  value={dripDays}
+                  onChange={(e) => setDripDays(Number(e.target.value))}
+                  className="h-9 w-full rounded-lg border border-slate-900/15 bg-white px-3 text-xs font-medium text-[#111827] focus:border-[#0369a1]"
+                >
+                  <option value={0}>Send immediately to all targets</option>
+                  <option value={1}>Drip randomly over 1 day (24 hours)</option>
+                  <option value={3}>Drip randomly over 3 days</option>
+                  <option value={5}>Drip randomly over 5 days</option>
+                  <option value={7}>Drip randomly over 7 days</option>
+                </select>
+                <p className="text-xs text-[#6b7487]">
+                  Spreading sends prevents coworkers from warning each other. Queued emails dispatch automatically every hour.
+                </p>
               </div>
             </div>
 
@@ -1571,6 +1747,67 @@ export function PhishingManagerClient({
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== TAB 3: EMPLOYEE REPORTED EMAILS ==================== */}
+        {tab === "reports" && (
+          <div className="p-4 sm:p-6 space-y-4">
+            <div>
+              <h2 className="text-base font-medium text-[#111827]">
+                Employee phishing reports
+              </h2>
+              <p className="mt-0.5 text-xs text-[#6b7487]">
+                Suspicious emails submitted via the Employee Portal Report Phishing button. Matches against active simulations award +20 bonus resilience points.
+              </p>
+            </div>
+
+            {reports.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-900/15 p-8 text-center text-sm text-[#6b7487]">
+                No phishing reports submitted yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-900/8 rounded-xl border border-slate-900/8 overflow-hidden">
+                {reports.map((r) => (
+                  <div
+                    key={r.id}
+                    className="p-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium text-[#111827]">
+                          {r.subject}
+                        </span>
+                        {r.isSimulatedMatch ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-800">
+                            Sim catch
+                            {r.bonusPointsAwarded > 0 &&
+                              ` (+${r.bonusPointsAwarded} pts)`}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                            External / real alert
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-[#6b7487]">
+                        Reported by <span className="text-[#111827] font-medium">{r.employeeName}</span> ({r.department})
+                        {r.senderInfo ? ` · Sender: ${r.senderInfo}` : ""}
+                        {r.matchedCampaignName
+                          ? ` · Campaign: ${r.matchedCampaignName}`
+                          : ""}
+                      </div>
+                      {r.notes && (
+                        <p className="text-xs text-[#4b5565]">{r.notes}</p>
+                      )}
+                    </div>
+                    <div className="shrink-0 font-mono text-xs text-[#6b7487] tabular-nums">
+                      {formatDateTime(r.createdAt)}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>

@@ -13,7 +13,10 @@ import {
   RotateCcw,
   Loader2,
   ShieldCheck,
+  BellRing,
+  Play,
 } from "lucide-react";
+import type { AutomationSettingsDoc } from "@/lib/store";
 import { formatDateTime } from "@/lib/utils";
 
 export interface SavedEmailSettingsView {
@@ -61,19 +64,43 @@ const SMTP_PRESETS = [
   },
 ];
 
+const REMINDER_MILESTONE_OPTIONS = [3, 7, 15, 30];
+
 export function EmailSettingsClient({
   initialSaved,
   envFallback,
+  initialAutomation,
+  scheduledDripCount = 0,
   adminEmail,
 }: {
   initialSaved: SavedEmailSettingsView | null;
   envFallback: EnvEmailFallbackView;
+  initialAutomation: AutomationSettingsDoc;
+  scheduledDripCount?: number;
   adminEmail: string;
 }) {
   const router = useRouter();
   const [saved, setSaved] = useState<SavedEmailSettingsView | null>(
     initialSaved
   );
+  const [autoRemindersEnabled, setAutoRemindersEnabled] = useState(
+    initialAutomation.autoRemindersEnabled
+  );
+  const [reminderDays, setReminderDays] = useState<number[]>(
+    initialAutomation.reminderDays
+  );
+  const [lastReminderRunAt, setLastReminderRunAt] = useState<string | null>(
+    initialAutomation.lastReminderRunAt
+  );
+  const [lastDripRunAt, setLastDripRunAt] = useState<string | null>(
+    initialAutomation.lastDripRunAt
+  );
+  const [savingAuto, setSavingAuto] = useState(false);
+  const [runningAuto, setRunningAuto] = useState(false);
+  const [autoMessage, setAutoMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const [fromName, setFromName] = useState(
     initialSaved?.fromName || envFallback.fromName || "RTL Shield"
@@ -194,6 +221,86 @@ export function EmailSettingsClient({
       router.refresh();
     } finally {
       setResetting(false);
+    }
+  }
+
+  function toggleReminderDay(day: number) {
+    setReminderDays((prev) =>
+      prev.includes(day)
+        ? prev.filter((d) => d !== day)
+        : [...prev, day].sort((a, b) => b - a)
+    );
+  }
+
+  async function handleSaveAutomation(e: React.FormEvent) {
+    e.preventDefault();
+    setAutoMessage(null);
+    if (reminderDays.length === 0) {
+      setAutoMessage({
+        type: "error",
+        text: "Select at least one reminder milestone (e.g. 3, 7, 15, or 30 days).",
+      });
+      return;
+    }
+    setSavingAuto(true);
+    try {
+      const res = await fetch("/api/admin/settings/automation", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          autoRemindersEnabled,
+          reminderDays,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAutoMessage({
+          type: "error",
+          text: data.error || "Could not save reminder settings.",
+        });
+        return;
+      }
+      setAutoMessage({
+        type: "success",
+        text: `Automatic reminders ${
+          autoRemindersEnabled ? "enabled" : "paused"
+        } for ${reminderDays
+          .slice()
+          .sort((a, b) => a - b)
+          .map((d) => `${d}d`)
+          .join(", ")} before due date.`,
+      });
+      router.refresh();
+    } finally {
+      setSavingAuto(false);
+    }
+  }
+
+  async function handleRunAutomationNow() {
+    setAutoMessage(null);
+    setRunningAuto(true);
+    try {
+      const res = await fetch("/api/cron/automation", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setAutoMessage({
+          type: "error",
+          text: data.error || "Automation run failed.",
+        });
+        return;
+      }
+      setLastReminderRunAt(data.ranAt);
+      setLastDripRunAt(data.ranAt);
+      const rSent = data.reminders?.sent ?? 0;
+      const dSent = data.drip?.sent ?? 0;
+      const dRem = data.drip?.remainingScheduled ?? 0;
+      setAutoMessage({
+        type: "success",
+        text: `Automation run complete: ${rSent} due-date reminder(s) sent · ${dSent} scheduled drip phishing email(s) sent (${dRem} still queued).`,
+      });
+      router.refresh();
+    } finally {
+      setRunningAuto(false);
     }
   }
 
@@ -607,6 +714,121 @@ export function EmailSettingsClient({
           </section>
         </div>
       </div>
+
+      {/* Automated Training Due Reminders (3 / 7 / 15 / 30 Days) & Drip Queue */}
+      <section className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-900/8 pb-4">
+          <div className="flex items-start gap-2.5">
+            <BellRing
+              className="h-5 w-5 text-[#0369a1] shrink-0 mt-0.5"
+              strokeWidth={1.5}
+            />
+            <div>
+              <h2 className="text-base font-medium text-[#111827]">
+                Automatic training reminders and drip scheduler
+              </h2>
+              <p className="mt-0.5 text-xs text-[#6b7487]">
+                Automatically emails employees when an incomplete training is due in 3, 7, 15, or 30 days, and dispatches scheduled drip phishing emails hourly.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={runningAuto}
+            onClick={handleRunAutomationNow}
+            className="inline-flex h-9 self-start sm:self-auto shrink-0 items-center gap-1.5 rounded-lg border border-slate-900/12 bg-white px-3.5 text-xs font-medium text-[#111827] hover:bg-[#eceff4] disabled:opacity-60 cursor-pointer"
+          >
+            {runningAuto ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
+            ) : (
+              <Play className="h-3.5 w-3.5 text-[#0369a1]" strokeWidth={1.5} />
+            )}
+            <span>{runningAuto ? "Running" : "Run automation now"}</span>
+          </button>
+        </div>
+
+        {autoMessage && (
+          <div
+            className={`flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-xs ${
+              autoMessage.type === "error"
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-emerald-200 bg-emerald-50 text-emerald-900"
+            }`}
+          >
+            {autoMessage.type === "error" ? (
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.5} />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-700" strokeWidth={1.5} />
+            )}
+            <span>{autoMessage.text}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSaveAutomation} className="space-y-4">
+          <label className="flex items-center gap-2.5 text-sm font-medium text-[#111827] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoRemindersEnabled}
+              onChange={(e) => setAutoRemindersEnabled(e.target.checked)}
+              className="h-4 w-4 accent-[#0369a1]"
+            />
+            <span>Enable automatic due-date reminder emails</span>
+          </label>
+
+          <div>
+            <div className="text-xs font-medium text-[#4b5565] mb-2">
+              Send reminder emails when training is due within:
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-xl">
+              {REMINDER_MILESTONE_OPTIONS.map((day) => {
+                const selected = reminderDays.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => toggleReminderDay(day)}
+                    className={`h-10 rounded-lg border px-3 font-mono text-xs font-medium cursor-pointer ${
+                      selected
+                        ? "border-[#0369a1] bg-[#0369a1]/[0.08] text-[#0369a1]"
+                        : "border-slate-900/12 bg-white text-[#6b7487] hover:text-[#111827]"
+                    }`}
+                  >
+                    {day} days
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-xs text-[#6b7487]">
+              Each employee receives at most one email per milestone so reminders never duplicate.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-900/8">
+            <div className="font-mono text-xs text-[#6b7487] tabular-nums space-y-0.5">
+              <div>
+                Last reminder check:{" "}
+                {lastReminderRunAt ? formatDateTime(lastReminderRunAt) : "Not run yet"}
+              </div>
+              <div>
+                Drip queue: {scheduledDripCount} scheduled · last run{" "}
+                {lastDripRunAt ? formatDateTime(lastDripRunAt) : "not run yet"}
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingAuto}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0369a1] px-5 text-sm font-medium text-white hover:bg-[#075985] disabled:opacity-60 cursor-pointer"
+            >
+              {savingAuto && (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+              )}
+              <span>{savingAuto ? "Saving" : "Save reminder schedule"}</span>
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   );
 }

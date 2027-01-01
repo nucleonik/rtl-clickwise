@@ -1,13 +1,17 @@
 import Link from "next/link";
-import { MailPlus, PlusCircle, ArrowRight } from "lucide-react";
+import { MailPlus, PlusCircle, ArrowRight, FileText } from "lucide-react";
 import {
   listAssignments,
   listInvitations,
   listPhishingTargets,
+  listPolicies,
+  listPolicyAcks,
   listTrainings,
   listUsers,
 } from "@/lib/store";
 import { calculateOrganizationRisk, type RiskLevel } from "@/lib/risk";
+import { buildMonthlyTrends } from "@/lib/analytics";
+import { RiskTrendCharts } from "@/components/admin/RiskTrendCharts";
 import { formatDate, isOverdue } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -38,14 +42,23 @@ function riskLabel(level: RiskLevel): string {
 
 export default async function AdminOverviewPage() {
   const nowIso = new Date().toISOString();
-  const [users, invitations, trainings, assignments, phishingTargets] =
-    await Promise.all([
-      listUsers(),
-      listInvitations(500),
-      listTrainings(),
-      listAssignments(),
-      listPhishingTargets(),
-    ]);
+  const [
+    users,
+    invitations,
+    trainings,
+    assignments,
+    phishingTargets,
+    policies,
+    policyAcks,
+  ] = await Promise.all([
+    listUsers(),
+    listInvitations(500),
+    listTrainings(),
+    listAssignments(),
+    listPhishingTargets(),
+    listPolicies(),
+    listPolicyAcks(),
+  ]);
 
   const userMap = new Map(users.map((u) => [u.id, u]));
   const trainingMap = new Map(trainings.map((t) => [t.id, t]));
@@ -84,6 +97,15 @@ export default async function AdminOverviewPage() {
     users,
     assignments,
     phishingTargets,
+  });
+
+  const trendPoints = buildMonthlyTrends({
+    users,
+    assignments,
+    phishingTargets,
+    policies,
+    policyAcks,
+    months: 6,
   });
 
   const trainingStatsMap = new Map<
@@ -125,6 +147,13 @@ export default async function AdminOverviewPage() {
         </div>
 
         <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
+          <Link
+            href="/admin/reports/executive"
+            className="col-span-2 sm:col-span-1 inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-900/12 bg-white px-3.5 text-sm font-medium text-[#111827] hover:bg-[#eceff4]"
+          >
+            <FileText className="h-4 w-4 text-[#0369a1]" strokeWidth={1.5} />
+            <span>Executive PDF</span>
+          </Link>
           <Link
             href="/admin/employees"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-900/12 bg-white px-3.5 text-sm font-medium text-[#111827] hover:bg-[#eceff4]"
@@ -240,6 +269,9 @@ export default async function AdminOverviewPage() {
           </p>
         </div>
       </div>
+
+      {/* 6-Month Progress Trend Chart */}
+      <RiskTrendCharts points={trendPoints} />
 
       {/* Main Grid: Employee Risk Watchlist + Department Risk */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

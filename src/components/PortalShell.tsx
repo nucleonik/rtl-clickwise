@@ -16,6 +16,7 @@ import {
   X,
   ArrowLeftRight,
   Settings,
+  FileCheck2,
 } from "lucide-react";
 
 const RAW_ORG = process.env.NEXT_PUBLIC_ORG_NAME || "RTL Shield";
@@ -70,6 +71,12 @@ export function PortalShell({ user, children }: PortalShellProps) {
       label: "Phishing sims",
       shortLabel: "Phishing",
       icon: ShieldAlert,
+    },
+    {
+      href: "/admin/policies",
+      label: "Policies",
+      shortLabel: "Policies",
+      icon: FileCheck2,
     },
     {
       href: "/admin/employees",
@@ -364,13 +371,19 @@ export function PortalShell({ user, children }: PortalShellProps) {
       >
         <div
           className={`mx-auto grid h-16 max-w-lg ${
-            navItems.filter((i) => i.href !== "/admin/settings").length === 5
+            navItems.filter(
+              (i) =>
+                i.href !== "/admin/settings" && i.href !== "/admin/policies"
+            ).length === 5
               ? "grid-cols-5"
               : "grid-cols-2"
           }`}
         >
           {navItems
-            .filter((i) => i.href !== "/admin/settings")
+            .filter(
+              (i) =>
+                i.href !== "/admin/settings" && i.href !== "/admin/policies"
+            )
             .map((item) => {
             const Icon = item.icon;
             const active = item.exact

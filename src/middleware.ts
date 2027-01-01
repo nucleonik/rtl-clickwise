@@ -43,7 +43,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith("/dashboard") || pathname.startsWith("/trainings")) {
+  if (
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/trainings") ||
+    pathname.startsWith("/policies")
+  ) {
     if (!session) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("next", pathname);
@@ -62,5 +66,11 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/dashboard/:path*", "/trainings/:path*", "/login"],
+  matcher: [
+    "/admin/:path*",
+    "/dashboard/:path*",
+    "/trainings/:path*",
+    "/policies/:path*",
+    "/login",
+  ],
 };

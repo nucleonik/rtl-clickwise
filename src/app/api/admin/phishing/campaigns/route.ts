@@ -9,6 +9,7 @@ import {
   getPhishingSenderById,
   getTrainingById,
   listPhishingCampaigns,
+  listPhishingReports,
   listPhishingTargets,
   listUsers,
   updatePhishingCampaign,
@@ -23,6 +24,7 @@ import {
   sanitizeEmailHtml,
   stripHtmlToPlainText,
 } from "@/lib/email-html";
+import { buildSimulationBody } from "@/lib/automation";
 
 const launchCampaignSchema = z.object({
   name: z.string().trim().min(2, "Campaign name is required.").max(150),
@@ -37,6 +39,11 @@ const launchCampaignSchema = z.object({
       "Email body must contain at least 10 characters of text."
     ),
   linkLabel: z.string().trim().min(2).max(120).default("Review & Verify Now"),
+  simulationType: z
+    .enum(["LINK", "CREDENTIAL_CHECK", "ATTACHMENT"])
+    .default("LINK"),
+  attachmentName: z.string().trim().max(120).optional().nullable(),
+  dripDays: z.coerce.number().int().min(0).max(14).default(0),
   teachableTitle: z
     .string()
     .trim()
@@ -71,9 +78,10 @@ const launchCampaignSchema = z.object({
 export async function GET() {
   try {
     await requireAdmin();
-    const [campaigns, targets] = await Promise.all([
+    const [campaigns, targets, reports] = await Promise.all([
       listPhishingCampaigns(),
       listPhishingTargets(),
+      listPhishingReports(100),
     ]);
 
     const targetsByCampaign = new Map<string, typeof targets>();
@@ -93,7 +101,7 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ campaigns: formatted });
+    return NextResponse.json({ campaigns: formatted, reports });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
     if (msg === "UNAUTHORIZED")
@@ -190,6 +198,13 @@ export async function POST(request: NextRequest) {
       ? sanitizeEmailHtml(parsed.data.bodyText)
       : parsed.data.bodyText;
 
+    const dripDays = parsed.data.dripDays || 0;
+    const simulationType = parsed.data.simulationType || "LINK";
+    const attachmentName =
+      simulationType === "ATTACHMENT"
+        ? parsed.data.attachmentName?.trim() || "Q1_Confidential_Review.pdf"
+        : null;
+
     const sentAtIso = new Date().toISOString();
     const campaign = await createPhishingCampaign({
       name: parsed.data.name,
@@ -200,6 +215,9 @@ export async function POST(request: NextRequest) {
       subject: parsed.data.subject,
       bodyText: sanitizedBodyText,
       linkLabel: parsed.data.linkLabel,
+      simulationType,
+      attachmentName,
+      dripDays,
       teachableTitle: parsed.data.teachableTitle,
       teachableMessage: parsed.data.teachableMessage,
       redFlags: parsed.data.redFlags.filter((r) => r.trim().length > 0),
@@ -209,6 +227,7 @@ export async function POST(request: NextRequest) {
       sendRemedialEmail: parsed.data.sendRemedialEmail,
       totalTargeted: targetUsers.length,
       totalSent: 0,
+      totalScheduled: 0,
       totalFailed: 0,
       createdById: admin.id,
       sentAt: sentAtIso,
@@ -216,14 +235,68 @@ export async function POST(request: NextRequest) {
 
     const appUrl = getAppUrl();
     let totalSent = 0;
+    let totalScheduled = 0;
     let totalFailed = 0;
+    const nowMs = Date.now();
 
-    for (const emp of targetUsers) {
+    // Shuffle target order when drip spreading so coworkers in the same dept get staggered windows
+    const orderedTargets =
+      dripDays > 0
+        ? [...targetUsers].sort(() => Math.random() - 0.5)
+        : targetUsers;
+
+    for (let idx = 0; idx < orderedTargets.length; idx++) {
+      const emp = orderedTargets[idx];
       const token = crypto.randomBytes(16).toString("hex");
       const clickUrl = `${appUrl}/p/${token}`;
       const pixelUrl = `${appUrl}/api/p/o/${token}`;
+
+      // When dripDays > 0, send the first target immediately (if > 1) and stagger the rest across dripDays
+      const isDelayedDrip = dripDays > 0 && idx > 0;
+      if (isDelayedDrip) {
+        const windowMs = dripDays * 86_400_000;
+        const slotFraction = idx / Math.max(1, orderedTargets.length);
+        const jitterMs = Math.floor(Math.random() * Math.min(3_600_000, windowMs * 0.15));
+        const scheduledMs = Math.min(
+          nowMs + windowMs,
+          nowMs + Math.round(slotFraction * windowMs) + jitterMs
+        );
+        const scheduledIso = new Date(scheduledMs).toISOString();
+
+        await createPhishingTarget({
+          id: token,
+          campaignId: campaign.id,
+          userId: emp.id,
+          employeeName: emp.name,
+          employeeEmail: emp.email,
+          department: emp.department || "Unassigned",
+          deliveryStatus: "SCHEDULED",
+          deliveryError: null,
+          scheduledSendAt: scheduledIso,
+          sentAt: scheduledIso,
+          openedAt: null,
+          openCount: 0,
+          clickedAt: null,
+          clickCount: 0,
+          submittedAt: null,
+          reportedAt: null,
+          reportedBonusPoints: 0,
+          lastUserAgent: null,
+          remedialAssignmentId: null,
+          remedialAssignedAt: null,
+        });
+        totalScheduled++;
+        continue;
+      }
+
+      const emailSourceBody = buildSimulationBody(
+        sanitizedBodyText,
+        simulationType,
+        attachmentName
+      );
+
       const { html, text, attachments } = renderSimulatedEmail({
-        bodyText: sanitizedBodyText,
+        bodyText: emailSourceBody,
         employeeName: emp.name,
         clickUrl,
         linkLabel: parsed.data.linkLabel,
@@ -263,11 +336,15 @@ export async function POST(request: NextRequest) {
         department: emp.department || "Unassigned",
         deliveryStatus,
         deliveryError,
+        scheduledSendAt: null,
         sentAt: new Date().toISOString(),
         openedAt: null,
         openCount: 0,
         clickedAt: null,
         clickCount: 0,
+        submittedAt: null,
+        reportedAt: null,
+        reportedBonusPoints: 0,
         lastUserAgent: null,
         remedialAssignmentId: null,
         remedialAssignedAt: null,
@@ -283,7 +360,11 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    await updatePhishingCampaign(campaign.id, { totalSent, totalFailed });
+    await updatePhishingCampaign(campaign.id, {
+      totalSent,
+      totalScheduled,
+      totalFailed,
+    });
 
     return NextResponse.json(
       {
@@ -291,6 +372,7 @@ export async function POST(request: NextRequest) {
         campaignId: campaign.id,
         totalTargeted: targetUsers.length,
         totalSent,
+        totalScheduled,
         totalFailed,
       },
       { status: 201 }

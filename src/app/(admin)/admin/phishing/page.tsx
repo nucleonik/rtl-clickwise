@@ -1,5 +1,6 @@
 import {
   listPhishingCampaigns,
+  listPhishingReports,
   listPhishingSenders,
   listPhishingTargets,
   listTrainings,
@@ -15,13 +16,15 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminPhishingPage() {
-  const [senders, campaigns, targets, trainings, users] = await Promise.all([
-    listPhishingSenders(),
-    listPhishingCampaigns(),
-    listPhishingTargets(),
-    listTrainings(),
-    listUsers(),
-  ]);
+  const [senders, campaigns, targets, trainings, users, reports] =
+    await Promise.all([
+      listPhishingSenders(),
+      listPhishingCampaigns(),
+      listPhishingTargets(),
+      listTrainings(),
+      listUsers(),
+      listPhishingReports(100),
+    ]);
 
   const overallStats = computeCampaignStats(targets);
 
@@ -43,6 +46,9 @@ export default async function AdminPhishingPage() {
       senderEmail: c.senderEmail,
       senderFromName: c.senderFromName,
       subject: c.subject,
+      simulationType: c.simulationType || "LINK",
+      attachmentName: c.attachmentName || null,
+      dripDays: c.dripDays || 0,
       remedialTrainingId: c.remedialTrainingId,
       remedialTrainingTitle: c.remedialTrainingTitle,
       remedialDueDays: c.remedialDueDays,
@@ -83,6 +89,7 @@ export default async function AdminPhishingPage() {
       initialSenders={senderViews}
       initialCampaigns={campaignSummaries}
       initialOverallStats={overallStats}
+      initialReports={reports}
       trainings={trainings.map((t) => ({
         id: t.id,
         title: t.title,

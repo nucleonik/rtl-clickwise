@@ -12,6 +12,8 @@ export interface EmployeeRiskBreakdown {
   level: RiskLevel;
   phishingClicks: number;
   phishingOpensOnly: number;
+  phishingReported: number;
+  bonusPoints: number;
   overdueTrainings: number;
   failedQuizAttempts: number;
   completedTrainings: number;
@@ -37,19 +39,31 @@ export function getRiskLevel(score: number): RiskLevel {
 
 /**
  * Computes an executive 0-100 Security Risk Score for a single employee
- * from live phishing simulations, overdue trainings, and failed quiz attempts.
+ * from live phishing simulations, reported catches, overdue trainings,
+ * and failed quiz attempts.
  */
 export function calculateEmployeeRisk(
   user: Pick<UserDoc, "id" | "name" | "email" | "department">,
   assignments: AssignmentDoc[],
   phishingTargets: PhishingTargetDoc[]
 ): EmployeeRiskBreakdown {
-  const phishingClicks = phishingTargets.filter((t) =>
-    Boolean(t.clickedAt)
+  const sentTargets = phishingTargets.filter(
+    (t) => t.deliveryStatus === "SENT"
+  );
+  const phishingClicks = sentTargets.filter((t) => Boolean(t.clickedAt)).length;
+  const credentialSubmits = sentTargets.filter((t) =>
+    Boolean(t.submittedAt)
   ).length;
-  const phishingOpensOnly = phishingTargets.filter(
-    (t) => Boolean(t.openedAt) && !t.clickedAt
+  const phishingReported = sentTargets.filter(
+    (t) => Boolean(t.reportedAt) && !t.clickedAt
   ).length;
+  const phishingOpensOnly = sentTargets.filter(
+    (t) => Boolean(t.openedAt) && !t.clickedAt && !t.reportedAt
+  ).length;
+  const bonusPoints = sentTargets.reduce(
+    (sum, t) => sum + (t.reportedBonusPoints || 0),
+    0
+  );
 
   const overdueTrainings = assignments.filter((a) =>
     isOverdue(a.status, a.dueDate)
@@ -66,17 +80,24 @@ export function calculateEmployeeRisk(
 
   // Weighted risk components (0-100)
   const clickRisk = Math.min(60, phishingClicks * 35);
+  const submitRisk = Math.min(20, credentialSubmits * 10);
   const openRisk = Math.min(20, phishingOpensOnly * 8);
   const overdueRisk = Math.min(30, overdueTrainings * 15);
   const quizFailRisk = Math.min(20, failedQuizAttempts * 7);
 
-  // Protective credit for completed trainings (up to -15 pts)
+  // Protective credits for completed trainings and reporting simulated phishing
   const completionCredit = Math.min(15, completedTrainings * 5);
+  const reportingCredit = Math.min(20, phishingReported * 8);
 
   let rawScore =
-    clickRisk + openRisk + overdueRisk + quizFailRisk - completionCredit;
+    clickRisk +
+    submitRisk +
+    openRisk +
+    overdueRisk +
+    quizFailRisk -
+    completionCredit -
+    reportingCredit;
 
-  // Never mask a phishing click completely below Medium Risk (25)
   if (phishingClicks > 0 && rawScore < 25) {
     rawScore = 25;
   }
@@ -92,6 +113,8 @@ export function calculateEmployeeRisk(
     level: getRiskLevel(score),
     phishingClicks,
     phishingOpensOnly,
+    phishingReported,
+    bonusPoints,
     overdueTrainings,
     failedQuizAttempts,
     completedTrainings,
@@ -152,7 +175,6 @@ export function calculateOrganizationRisk(params: {
 
   const highRiskCount = employeeRisks.filter((e) => e.level === "HIGH").length;
 
-  // Department aggregation
   const deptMap = new Map<
     string,
     {

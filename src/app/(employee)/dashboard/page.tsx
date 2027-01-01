@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CheckCircle2, PlayCircle, Award } from "lucide-react";
+import { CheckCircle2, PlayCircle, Award, FileCheck2 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
-import { listAssignmentsByUser, listTrainings } from "@/lib/store";
+import {
+  listAssignmentsByUser,
+  listPhishingReportsByUser,
+  listPolicies,
+  listPolicyAcksByUser,
+  listTrainings,
+} from "@/lib/store";
 import { formatDate, isOverdue } from "@/lib/utils";
 import { formatDuration } from "@/lib/youtube";
+import { ReportPhishingButton } from "@/components/employee/ReportPhishingModal";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +19,28 @@ export default async function EmployeeDashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [rawAssignments, trainings] = await Promise.all([
-    listAssignmentsByUser(user.id),
-    listTrainings(),
-  ]);
+  const [rawAssignments, trainings, allPolicies, userPolicyAcks, userReports] =
+    await Promise.all([
+      listAssignmentsByUser(user.id),
+      listTrainings(),
+      listPolicies(),
+      listPolicyAcksByUser(user.id),
+      listPhishingReportsByUser(user.id),
+    ]);
+
+  const publishedPolicies = allPolicies.filter((p) => p.status === "PUBLISHED");
+  const ackMap = new Map(
+    userPolicyAcks.map((a) => [`${a.policyId}_${a.policyVersion}`, a])
+  );
+  const policyItems = publishedPolicies.map((p) => ({
+    ...p,
+    ack: ackMap.get(`${p.id}_${p.version}`) || null,
+  }));
+  const pendingPolicyCount = policyItems.filter((p) => !p.ack).length;
+  const totalBonusPoints = userReports.reduce(
+    (sum, r) => sum + (r.bonusPointsAwarded || 0),
+    0
+  );
 
   const trainingMap = new Map(trainings.map((t) => [t.id, t]));
 
@@ -51,14 +76,18 @@ export default async function EmployeeDashboardPage() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      {/* Header (no greeting headline) */}
-      <div>
-        <h1 className="text-2xl sm:text-[28px] font-medium tracking-[-0.01em] text-[#111827] leading-tight">
-          Security training
-        </h1>
-        <p className="mt-1 text-sm text-[#4b5565]">
-          {user.name} · {user.department || "General"} — assigned modules and completion records
-        </p>
+      {/* Header + Report Phishing action */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl sm:text-[28px] font-medium tracking-[-0.01em] text-[#111827] leading-tight">
+            Security training
+          </h1>
+          <p className="mt-1 text-sm text-[#4b5565]">
+            {user.name} · {user.department || "General"} — assigned modules, policies, and completion records
+          </p>
+        </div>
+
+        <ReportPhishingButton totalBonusPoints={totalBonusPoints} />
       </div>
 
       {/* KPI Cards: 2x2 on mobile, 4-col on desktop, quiet chrome + tabular mono figures */}
@@ -254,6 +283,75 @@ export default async function EmployeeDashboardPage() {
           </div>
         )}
       </section>
+
+      {/* Company Security Policies & Digital Sign-Off */}
+      {policyItems.length > 0 && (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-base font-medium text-[#111827]">
+              Security policies and sign-off
+            </h2>
+            <span className="font-mono text-xs text-[#6b7487] tabular-nums">
+              {pendingPolicyCount > 0
+                ? `${pendingPolicyCount} pending signature`
+                : "All signed"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {policyItems.map((p) => (
+              <div
+                key={p.id}
+                className={`flex flex-col justify-between rounded-xl border bg-white p-4 sm:p-5 shadow-2xs ${
+                  !p.ack ? "border-amber-300" : "border-slate-900/8"
+                }`}
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="rounded bg-[#eceff4] px-2 py-0.5 font-medium text-[#4b5565]">
+                      {p.category} · v{p.version}
+                    </span>
+                    {p.ack ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                        Signed {formatDate(p.ack.acknowledgedAt)}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-amber-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                        {p.dueDate
+                          ? `Sign by ${formatDate(p.dueDate)}`
+                          : "Signature required"}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="mt-2.5 text-base font-medium text-[#111827]">
+                    {p.title}
+                  </h3>
+                  <p className="mt-1 text-xs text-[#4b5565] line-clamp-2">
+                    {p.summary}
+                  </p>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-slate-900/8 flex justify-end">
+                  <Link
+                    href={`/policies/${p.id}`}
+                    className={`inline-flex h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium ${
+                      p.ack
+                        ? "border border-slate-900/12 bg-white text-[#111827] hover:bg-[#eceff4]"
+                        : "bg-[#0369a1] text-white hover:bg-[#075985]"
+                    }`}
+                  >
+                    <FileCheck2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <span>{p.ack ? "View signed policy" : "Review and sign"}</span>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Past Trainings & Completion Report */}
       <section>
