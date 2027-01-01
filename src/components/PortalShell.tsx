@@ -15,6 +15,7 @@ import {
   Menu,
   X,
   ArrowLeftRight,
+  Settings,
 } from "lucide-react";
 
 const RAW_ORG = process.env.NEXT_PUBLIC_ORG_NAME || "RTL Shield";
@@ -81,6 +82,12 @@ export function PortalShell({ user, children }: PortalShellProps) {
       label: "Reports & email log",
       shortLabel: "Reports",
       icon: BarChart3,
+    },
+    {
+      href: "/admin/settings",
+      label: "Settings",
+      shortLabel: "Settings",
+      icon: Settings,
     },
   ];
 
@@ -295,6 +302,20 @@ export function PortalShell({ user, children }: PortalShellProps) {
 
           {/* Right: uncluttered controls */}
           <div className="flex items-center gap-2 shrink-0">
+            {isAdmin && inAdminArea && (
+              <Link
+                href="/admin/settings"
+                className={`lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border ${
+                  pathname.startsWith("/admin/settings")
+                    ? "border-[#0369a1]/30 bg-[#0369a1]/[0.08] text-[#0369a1]"
+                    : "border-slate-900/10 bg-white text-[#4b5565] hover:bg-[#eceff4]"
+                }`}
+                aria-label="Settings"
+                title="Settings"
+              >
+                <Settings className="h-4 w-4" strokeWidth={1.5} />
+              </Link>
+            )}
             {isAdmin && (
               <Link
                 href={inAdminArea ? "/dashboard" : "/admin"}
@@ -336,17 +357,21 @@ export function PortalShell({ user, children }: PortalShellProps) {
         </main>
       </div>
 
-      {/* Mobile bottom tab bar (thumb-reachable navigation on phones/tablets) */}
+      {/* Mobile bottom tab bar (5 core thumb-reachable tabs; Settings in header & drawer) */}
       <nav
         aria-label="Mobile navigation"
         className="fixed bottom-0 inset-x-0 z-30 border-t border-slate-900/10 bg-white/95 backdrop-blur-xs lg:hidden no-print pb-[env(safe-area-inset-bottom)]"
       >
         <div
           className={`mx-auto grid h-16 max-w-lg ${
-            navItems.length === 5 ? "grid-cols-5" : "grid-cols-2"
+            navItems.filter((i) => i.href !== "/admin/settings").length === 5
+              ? "grid-cols-5"
+              : "grid-cols-2"
           }`}
         >
-          {navItems.map((item) => {
+          {navItems
+            .filter((i) => i.href !== "/admin/settings")
+            .map((item) => {
             const Icon = item.icon;
             const active = item.exact
               ? pathname === item.href

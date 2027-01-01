@@ -1,11 +1,13 @@
 import nodemailer from "nodemailer";
-import { createEmailLog } from "./store";
+import { createEmailLog, getSystemEmailSettings } from "./store";
+import { decryptSecret } from "./crypto";
 
 export type EmailType =
   | "INVITE"
   | "TRAINING_ASSIGNED"
   | "REMINDER"
-  | "PASSWORD_RESET";
+  | "PASSWORD_RESET"
+  | "TEST";
 
 interface SendEmailInput {
   to: string;
@@ -30,6 +32,59 @@ export async function sendEmail(input: SendEmailInput): Promise<{
   status: "SENT" | "FAILED" | "LOGGED_DEV";
   error?: string;
 }> {
+  // 1. Prefer Admin-configured System Email Settings stored in Firestore
+  const savedSmtp = await getSystemEmailSettings().catch(() => null);
+
+  if (savedSmtp) {
+    const cleanFromName = savedSmtp.fromName.replace(
+      /RTL\s*ClickWise/gi,
+      "RTL Shield"
+    );
+    const from = `${cleanFromName} <${savedSmtp.email}>`;
+    try {
+      const pass = decryptSecret(savedSmtp.encryptedPass);
+      const transporter = nodemailer.createTransport({
+        host: savedSmtp.smtpHost,
+        port: savedSmtp.smtpPort,
+        secure: savedSmtp.smtpSecure,
+        auth: { user: savedSmtp.email, pass },
+        connectionTimeout: 10000,
+      });
+
+      await transporter.sendMail({
+        from,
+        to: input.to,
+        subject: input.subject,
+        html: input.html,
+        text: input.text,
+      });
+
+      await createEmailLog({
+        recipient: input.to,
+        subject: input.subject,
+        type: input.type,
+        status: "SENT",
+        preview: input.preview || null,
+        error: null,
+      });
+      return { ok: true, status: "SENT" };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Unknown SMTP error";
+      console.error(`[Email Error] Failed sending to ${input.to}:`, message);
+      await createEmailLog({
+        recipient: input.to,
+        subject: input.subject,
+        type: input.type,
+        status: "FAILED",
+        preview: input.preview || null,
+        error: message,
+      });
+      return { ok: false, status: "FAILED", error: message };
+    }
+  }
+
+  // 2. Fallback to environment variables
   const provider = (process.env.EMAIL_PROVIDER || "console").toLowerCase();
   const rawFrom =
     process.env.EMAIL_FROM || `${getOrgName()} <security@company.com>`;

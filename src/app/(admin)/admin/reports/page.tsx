@@ -1,4 +1,5 @@
 import {
+  getSystemEmailSettings,
   listAssignments,
   listEmailLogs,
   listTrainings,
@@ -13,12 +14,14 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminReportsPage() {
-  const [assignments, users, trainings, emailLogs] = await Promise.all([
-    listAssignments(),
-    listUsers(),
-    listTrainings(),
-    listEmailLogs(100),
-  ]);
+  const [assignments, users, trainings, emailLogs, savedEmail] =
+    await Promise.all([
+      listAssignments(),
+      listUsers(),
+      listTrainings(),
+      listEmailLogs(100),
+      getSystemEmailSettings().catch(() => null),
+    ]);
 
   const userMap = new Map(users.map((u) => [u.id, u]));
   const trainingMap = new Map(trainings.map((t) => [t.id, t]));
@@ -71,7 +74,11 @@ export default async function AdminReportsPage() {
       trainings={trainings.map((t) => ({ id: t.id, title: t.title }))}
       departments={departments}
       emailLogs={logs}
-      emailProvider={process.env.EMAIL_PROVIDER || "console"}
+      emailProvider={
+        savedEmail
+          ? `smtp (${savedEmail.email})`
+          : process.env.EMAIL_PROVIDER || "console"
+      }
     />
   );
 }

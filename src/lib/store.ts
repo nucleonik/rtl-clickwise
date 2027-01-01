@@ -126,6 +126,19 @@ export interface PasswordResetDoc {
   createdAt: string;
 }
 
+export interface SystemEmailSettingsDoc {
+  id: "system_email";
+  fromName: string;
+  email: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  encryptedPass: string;
+  updatedById: string;
+  updatedByEmail: string;
+  updatedAt: string;
+}
+
 export interface PhishingSenderDoc {
   id: string;
   label: string;
@@ -721,4 +734,33 @@ export async function updatePasswordReset(
   patch: Partial<Omit<PasswordResetDoc, "id" | "createdAt">>
 ): Promise<void> {
   await col("passwordResets").doc(id).update(patch);
+}
+
+// ============================================================================
+// SYSTEM EMAIL SETTINGS (PORTAL-WIDE SMTP OVERRIDE)
+// ============================================================================
+
+export async function getSystemEmailSettings(): Promise<SystemEmailSettingsDoc | null> {
+  const snap = await col("settings").doc("system_email").get();
+  if (!snap.exists) return null;
+  return {
+    id: "system_email",
+    ...(snap.data() as Omit<SystemEmailSettingsDoc, "id">),
+  };
+}
+
+export async function saveSystemEmailSettings(
+  data: Omit<SystemEmailSettingsDoc, "id" | "updatedAt">
+): Promise<SystemEmailSettingsDoc> {
+  const doc: SystemEmailSettingsDoc = {
+    id: "system_email",
+    ...data,
+    updatedAt: new Date().toISOString(),
+  };
+  await col("settings").doc("system_email").set(doc);
+  return doc;
+}
+
+export async function deleteSystemEmailSettings(): Promise<void> {
+  await col("settings").doc("system_email").delete();
 }
