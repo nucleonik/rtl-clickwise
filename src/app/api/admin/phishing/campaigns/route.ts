@@ -17,26 +17,39 @@ import { requireAdmin } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { getAppUrl } from "@/lib/email";
 import { computeCampaignStats } from "@/lib/phishing-score";
+import {
+  isHtmlContent,
+  renderSimulatedEmail,
+  sanitizeEmailHtml,
+  stripHtmlToPlainText,
+} from "@/lib/email-html";
 
 const launchCampaignSchema = z.object({
   name: z.string().trim().min(2, "Campaign name is required.").max(150),
   senderId: z.string().min(1, "Please select a demo sender account."),
   subject: z.string().trim().min(2, "Email subject is required.").max(250),
-  bodyText: z.string().trim().min(10, "Email body is required.").max(10000),
+  bodyText: z
+    .string()
+    .trim()
+    .max(40000, "Email body is too long.")
+    .refine(
+      (val) => stripHtmlToPlainText(val).length >= 10,
+      "Email body must contain at least 10 characters of text."
+    ),
   linkLabel: z.string().trim().min(2).max(120).default("Review & Verify Now"),
   teachableTitle: z
     .string()
     .trim()
     .min(3)
     .max(200)
-    .default("Oops! That was a Simulated Phishing Test"),
+    .default("This was a simulated phishing test"),
   teachableMessage: z
     .string()
     .trim()
     .min(10)
     .max(2000)
     .default(
-      "Don't worry — no harm was done and no personal data was collected. This test was sent by your organization's security team via RTLShield to help everyone spot real phishing attacks."
+      "No harm was done and no personal data was collected. This test was sent by your organization's security team via RTL Shield to help everyone spot real phishing attacks."
     ),
   redFlags: z
     .array(z.string().trim().min(2).max(300))
@@ -54,65 +67,6 @@ const launchCampaignSchema = z.object({
   remedialDueDays: z.coerce.number().int().min(1).max(90).default(7),
   sendRemedialEmail: z.boolean().default(true),
 });
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function renderSimulatedEmailHtml(params: {
-  bodyText: string;
-  employeeName: string;
-  clickUrl: string;
-  linkLabel: string;
-  pixelUrl: string;
-}): { html: string; text: string } {
-  const hasPlaceholder = params.bodyText.includes("{{PHISHING_LINK}}");
-  const normalizedBody = hasPlaceholder
-    ? params.bodyText
-    : `${params.bodyText}\n\n{{PHISHING_LINK}}`;
-
-  const buttonHtml = `<div style="margin:20px 0;"><a href="${params.clickUrl}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:6px;font-weight:600;font-size:14px;">${escapeHtml(
-    params.linkLabel
-  )}</a></div>`;
-
-  const paragraphs = normalizedBody
-    .split(/\n{2,}/)
-    .map((block) => {
-      const withName = block.replace(
-        /\{\{EMPLOYEE_NAME\}\}/g,
-        params.employeeName
-      );
-      if (withName.trim() === "{{PHISHING_LINK}}") {
-        return buttonHtml;
-      }
-      const escaped = escapeHtml(withName)
-        .replace(/\n/g, "<br/>")
-        .replace(
-          /\{\{PHISHING_LINK\}\}/g,
-          `<a href="${params.clickUrl}" style="color:#2563eb;text-decoration:underline;font-weight:600;">${escapeHtml(
-            params.linkLabel
-          )}</a>`
-        );
-      return `<p style="margin:0 0 14px;line-height:1.6;">${escaped}</p>`;
-    })
-    .join("");
-
-  const html = `
-  <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;color:#1e293b;max-width:600px;padding:16px;">
-    ${paragraphs}
-    <img src="${params.pixelUrl}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;opacity:0;" />
-  </div>`;
-
-  const text = normalizedBody
-    .replace(/\{\{EMPLOYEE_NAME\}\}/g, params.employeeName)
-    .replace(/\{\{PHISHING_LINK\}\}/g, `${params.linkLabel}: ${params.clickUrl}`);
-
-  return { html, text };
-}
 
 export async function GET() {
   try {
@@ -232,6 +186,10 @@ export async function POST(request: NextRequest) {
       connectionTimeout: 10000,
     });
 
+    const sanitizedBodyText = isHtmlContent(parsed.data.bodyText)
+      ? sanitizeEmailHtml(parsed.data.bodyText)
+      : parsed.data.bodyText;
+
     const sentAtIso = new Date().toISOString();
     const campaign = await createPhishingCampaign({
       name: parsed.data.name,
@@ -240,7 +198,7 @@ export async function POST(request: NextRequest) {
       senderEmail: sender.email,
       senderFromName: sender.fromName,
       subject: parsed.data.subject,
-      bodyText: parsed.data.bodyText,
+      bodyText: sanitizedBodyText,
       linkLabel: parsed.data.linkLabel,
       teachableTitle: parsed.data.teachableTitle,
       teachableMessage: parsed.data.teachableMessage,
@@ -264,8 +222,8 @@ export async function POST(request: NextRequest) {
       const token = crypto.randomBytes(16).toString("hex");
       const clickUrl = `${appUrl}/p/${token}`;
       const pixelUrl = `${appUrl}/api/p/o/${token}`;
-      const { html, text } = renderSimulatedEmailHtml({
-        bodyText: parsed.data.bodyText,
+      const { html, text } = renderSimulatedEmail({
+        bodyText: sanitizedBodyText,
         employeeName: emp.name,
         clickUrl,
         linkLabel: parsed.data.linkLabel,

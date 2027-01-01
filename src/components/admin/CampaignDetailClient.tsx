@@ -21,6 +21,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import type { CampaignScoreStats, PhishingTargetStatus } from "@/lib/phishing-score";
+import { renderSimulatedEmail } from "@/lib/email-html";
 import { formatDateTime } from "@/lib/utils";
 
 export interface CampaignTargetDetailRow {
@@ -222,18 +223,34 @@ export function CampaignDetailClient({
         </div>
 
         {showEmailPreview && (
-          <div className="mt-4 rounded-lg border border-slate-900/8 bg-[#f5f7fa] p-4 text-xs text-[#4b5565] space-y-2">
+          <div className="mt-4 rounded-lg border border-slate-900/8 bg-[#f5f7fa] p-4 text-xs text-[#4b5565] space-y-2.5">
             <div>
               <span className="text-[#6b7487]">Subject:</span>{" "}
               <strong className="font-medium text-[#111827]">
                 {campaign.subject}
               </strong>
             </div>
-            <pre className="whitespace-pre-wrap font-sans rounded-lg border border-slate-900/8 bg-white p-3.5 text-[#111827] leading-relaxed">
-              {campaign.bodyText}
-            </pre>
+            <div
+              className="rounded-lg border border-slate-900/8 bg-white text-sm text-[#111827] overflow-hidden"
+              onClick={(e) => {
+                const target = e.target as HTMLElement;
+                if (target.closest("a")) e.preventDefault();
+              }}
+              dangerouslySetInnerHTML={{
+                __html: renderSimulatedEmail({
+                  bodyText: campaign.bodyText,
+                  employeeName: "{{EMPLOYEE_NAME}}",
+                  clickUrl: "#preview",
+                  linkLabel: campaign.linkLabel,
+                  pixelUrl: null,
+                }).html,
+              }}
+            />
             <div className="text-xs text-[#6b7487]">
-              Button label: <strong className="font-medium text-[#111827]">{campaign.linkLabel}</strong>
+              Button label:{" "}
+              <strong className="font-medium text-[#111827]">
+                {campaign.linkLabel}
+              </strong>
             </div>
           </div>
         )}

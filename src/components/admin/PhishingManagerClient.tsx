@@ -23,6 +23,8 @@ import {
   Search,
 } from "lucide-react";
 import type { CampaignScoreStats } from "@/lib/phishing-score";
+import { plainTextToEmailHtml, stripHtmlToPlainText } from "@/lib/email-html";
+import { RichTextEmailEditor } from "@/components/admin/RichTextEmailEditor";
 import { formatDateTime } from "@/lib/utils";
 
 export interface PhishingSenderView {
@@ -338,7 +340,9 @@ export function PhishingManagerClient({
   );
   const [subject, setSubject] = useState(STARTER_TEMPLATES[0].subject);
   const [linkLabel, setLinkLabel] = useState(STARTER_TEMPLATES[0].linkLabel);
-  const [bodyText, setBodyText] = useState(STARTER_TEMPLATES[0].bodyText);
+  const [bodyText, setBodyText] = useState(() =>
+    plainTextToEmailHtml(STARTER_TEMPLATES[0].bodyText)
+  );
   const [audience, setAudience] = useState<
     "ALL_EMPLOYEES" | "DEPARTMENTS" | "SPECIFIC_USERS"
   >("ALL_EMPLOYEES");
@@ -430,7 +434,7 @@ export function PhishingManagerClient({
     setCampName(tpl.name);
     setSubject(tpl.subject);
     setLinkLabel(tpl.linkLabel);
-    setBodyText(tpl.bodyText);
+    setBodyText(plainTextToEmailHtml(tpl.bodyText));
     setRedFlagsText(tpl.redFlags.join("\n"));
   }
 
@@ -1142,46 +1146,18 @@ export function PhishingManagerClient({
               </div>
             </div>
 
-            {/* Email Body + Placeholders */}
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <label className="text-sm font-semibold text-slate-700">
-                  Simulated Email Body *
-                </label>
-                <div className="flex items-center gap-1.5 text-xs">
-                  <span className="text-slate-500">Insert:</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setBodyText((prev) => `${prev} {{EMPLOYEE_NAME}}`)
-                    }
-                    className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
-                  >
-                    {"{{EMPLOYEE_NAME}}"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setBodyText((prev) => `${prev}\n\n{{PHISHING_LINK}}`)
-                    }
-                    className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-700 hover:bg-blue-100 cursor-pointer"
-                  >
-                    {"{{PHISHING_LINK}}"}
-                  </button>
-                </div>
-              </div>
-              <textarea
-                rows={7}
-                required
-                value={bodyText}
-                onChange={(e) => setBodyText(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 p-3.5 text-sm focus:border-blue-500 focus:outline-none"
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                Each employee gets a unique open-tracking pixel and unique{" "}
-                <code>{"{{PHISHING_LINK}}"}</code> URL automatically.
+            {/* Rich Text Email Body Editor */}
+            <RichTextEmailEditor
+              value={bodyText}
+              onChange={setBodyText}
+              linkLabel={linkLabel}
+              subject={subject}
+            />
+            {stripHtmlToPlainText(bodyText).length < 10 && (
+              <p className="text-xs text-amber-700">
+                Write at least 10 characters in the email body before sending.
               </p>
-            </div>
+            )}
 
             {/* Audience Selection */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
