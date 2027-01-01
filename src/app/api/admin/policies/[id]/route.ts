@@ -2,13 +2,26 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { deletePolicy, getPolicyById, updatePolicy } from "@/lib/store";
+import {
+  isHtmlContent,
+  sanitizeEmailHtml,
+  stripHtmlToPlainText,
+} from "@/lib/email-html";
 
 const patchPolicySchema = z.object({
   title: z.string().trim().min(3).max(180).optional(),
   category: z.string().trim().min(2).max(80).optional(),
   version: z.string().trim().min(1).max(20).optional(),
   summary: z.string().trim().min(5).max(400).optional(),
-  content: z.string().trim().min(20).max(60000).optional(),
+  content: z
+    .string()
+    .trim()
+    .max(500000)
+    .refine(
+      (val) => stripHtmlToPlainText(val).length >= 20,
+      "Policy body must contain at least 20 characters of text."
+    )
+    .optional(),
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).optional(),
   dueDate: z.string().nullable().optional(),
 });
@@ -35,6 +48,11 @@ export async function PATCH(
     }
 
     const patch: Record<string, unknown> = { ...parsed.data };
+    if (typeof parsed.data.content === "string") {
+      patch.content = isHtmlContent(parsed.data.content)
+        ? sanitizeEmailHtml(parsed.data.content)
+        : parsed.data.content;
+    }
     if (parsed.data.dueDate !== undefined) {
       patch.dueDate = parsed.data.dueDate
         ? new Date(parsed.data.dueDate).toISOString()

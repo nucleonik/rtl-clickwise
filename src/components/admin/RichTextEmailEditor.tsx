@@ -34,8 +34,11 @@ import {
 interface RichTextEmailEditorProps {
   value: string;
   onChange: (html: string) => void;
-  linkLabel: string;
+  linkLabel?: string;
   subject?: string;
+  variant?: "email" | "document";
+  label?: string;
+  helperText?: string;
 }
 
 const TEXT_COLORS = [
@@ -126,9 +129,13 @@ async function compressImageFileToDataUrl(file: File): Promise<string> {
 export function RichTextEmailEditor({
   value,
   onChange,
-  linkLabel,
+  linkLabel = "",
   subject,
+  variant = "email",
+  label,
+  helperText,
 }: RichTextEmailEditorProps) {
+  const isDocument = variant === "document";
   const editorRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastEmittedRef = useRef<string>("");
@@ -367,14 +374,16 @@ export function RichTextEmailEditor({
 
   const previewHtml =
     mode === "preview"
-      ? renderSimulatedEmail({
-          bodyText: value,
-          employeeName: "Alex Rivera",
-          clickUrl: "#preview-link",
-          linkLabel: linkLabel || "Verify Account",
-          pixelUrl: null,
-          convertDataImagesToCid: false,
-        }).html
+      ? isDocument
+        ? sanitizeEmailHtml(plainTextToEmailHtml(value))
+        : renderSimulatedEmail({
+            bodyText: value,
+            employeeName: "Alex Rivera",
+            clickUrl: "#preview-link",
+            linkLabel: linkLabel || "Verify Account",
+            pixelUrl: null,
+            convertDataImagesToCid: false,
+          }).html
       : "";
 
   const btnBase =
@@ -383,30 +392,34 @@ export function RichTextEmailEditor({
 
   return (
     <div className="space-y-1.5">
-      {/* Header row: Label + Insert tokens + Write/Preview toggle */}
+      {/* Header row: Label + Insert tokens (email only) + Write/Preview toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="text-sm font-medium text-[#111827]">
-          Simulated email body *
+          {label || (isDocument ? "Full policy text *" : "Simulated email body *")}
         </label>
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-[#6b7487]">Insert:</span>
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => insertPlaceholder("{{EMPLOYEE_NAME}}")}
-            className="h-7 rounded-md border border-slate-900/10 bg-[#f5f7fa] px-2 font-mono text-[11px] font-medium text-[#111827] hover:bg-[#eceff4] cursor-pointer"
-          >
-            {"{{EMPLOYEE_NAME}}"}
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => insertPlaceholder("{{PHISHING_LINK}}")}
-            className="h-7 rounded-md border border-[#0369a1]/25 bg-[#0369a1]/[0.06] px-2 font-mono text-[11px] font-medium text-[#0369a1] hover:bg-[#0369a1]/12 cursor-pointer"
-          >
-            {"{{PHISHING_LINK}}"}
-          </button>
+          {!isDocument && (
+            <>
+              <span className="text-[#6b7487]">Insert:</span>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => insertPlaceholder("{{EMPLOYEE_NAME}}")}
+                className="h-7 rounded-md border border-slate-900/10 bg-[#f5f7fa] px-2 font-mono text-[11px] font-medium text-[#111827] hover:bg-[#eceff4] cursor-pointer"
+              >
+                {"{{EMPLOYEE_NAME}}"}
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => insertPlaceholder("{{PHISHING_LINK}}")}
+                className="h-7 rounded-md border border-[#0369a1]/25 bg-[#0369a1]/[0.06] px-2 font-mono text-[11px] font-medium text-[#0369a1] hover:bg-[#0369a1]/12 cursor-pointer"
+              >
+                {"{{PHISHING_LINK}}"}
+              </button>
+            </>
+          )}
 
           <div className="ml-1 inline-flex rounded-lg bg-[#eceff4] p-0.5">
             <button
@@ -813,7 +826,7 @@ export function RichTextEmailEditor({
           </div>
         )}
 
-        {/* Editable Canvas OR Rendered Inbox Preview */}
+        {/* Editable Canvas OR Rendered Preview */}
         {mode === "write" ? (
           <div
             ref={editorRef}
@@ -821,7 +834,7 @@ export function RichTextEmailEditor({
             suppressContentEditableWarning
             role="textbox"
             aria-multiline="true"
-            aria-label="Simulated email body"
+            aria-label={label || (isDocument ? "Full policy text" : "Simulated email body")}
             onInput={emitChange}
             onBlur={saveSelection}
             onKeyUp={() => {
@@ -833,8 +846,17 @@ export function RichTextEmailEditor({
               syncActiveFormats();
             }}
             onPaste={handlePaste}
-            className="min-h-[220px] max-h-[460px] overflow-y-auto px-4 py-3.5 text-sm leading-relaxed text-[#111827] focus:outline-none [&_p]:mb-3 [&_p:last-child]:mb-0 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-2.5 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-1 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_blockquote]:text-[#4b5565] [&_hr]:my-4 [&_hr]:border-slate-200 [&_a]:text-[#0369a1] [&_a]:underline [&_img]:max-w-full [&_img]:h-auto"
+            className={`${
+              isDocument ? "min-h-[300px] max-h-[560px]" : "min-h-[220px] max-h-[460px]"
+            } overflow-y-auto px-4 py-3.5 text-sm leading-relaxed text-[#111827] focus:outline-none [&_p]:mb-3 [&_p:last-child]:mb-0 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-2.5 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-1 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_blockquote]:text-[#4b5565] [&_hr]:my-4 [&_hr]:border-slate-200 [&_a]:text-[#0369a1] [&_a]:underline [&_img]:max-w-full [&_img]:h-auto`}
           />
+        ) : isDocument ? (
+          <div className="bg-[#f5f7fa] p-4 sm:p-6">
+            <div
+              className="mx-auto max-w-3xl rounded-xl border border-slate-900/10 bg-white p-5 sm:p-7 text-sm leading-relaxed text-[#111827] shadow-2xs [&_p]:mb-3 [&_p:last-child]:mb-0 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-2.5 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-1 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_blockquote]:text-[#4b5565] [&_hr]:my-4 [&_hr]:border-slate-200 [&_a]:text-[#0369a1] [&_a]:underline [&_img]:max-w-full [&_img]:h-auto"
+              dangerouslySetInnerHTML={{ __html: previewHtml }}
+            />
+          </div>
         ) : (
           <div className="bg-[#f5f7fa] p-4 sm:p-5">
             <div className="mx-auto max-w-[600px] overflow-hidden rounded-xl border border-slate-900/10 bg-white shadow-2xs">
@@ -863,13 +885,21 @@ export function RichTextEmailEditor({
         )}
       </div>
 
-      <p className="text-xs text-[#6b7487]">
-        Place{" "}
-        <code className="rounded bg-[#eceff4] px-1 py-0.5 font-mono text-[11px] text-[#111827]">
-          {"{{PHISHING_LINK}}"}
-        </code>{" "}
-        on its own line for a button, or inside a sentence for an inline link. You can also upload or paste signature images directly.
-      </p>
+      {helperText !== undefined ? (
+        helperText ? <p className="text-xs text-[#6b7487]">{helperText}</p> : null
+      ) : isDocument ? (
+        <p className="text-xs text-[#6b7487]">
+          Format headings, numbered clauses, callouts, and insert or paste policy diagrams directly.
+        </p>
+      ) : (
+        <p className="text-xs text-[#6b7487]">
+          Place{" "}
+          <code className="rounded bg-[#eceff4] px-1 py-0.5 font-mono text-[11px] text-[#111827]">
+            {"{{PHISHING_LINK}}"}
+          </code>{" "}
+          on its own line for a button, or inside a sentence for an inline link. You can also upload or paste signature images directly.
+        </p>
+      )}
     </div>
   );
 }

@@ -7,6 +7,11 @@ import {
   listPolicyAcks,
   listUsers,
 } from "@/lib/store";
+import {
+  isHtmlContent,
+  sanitizeEmailHtml,
+  stripHtmlToPlainText,
+} from "@/lib/email-html";
 
 const createPolicySchema = z.object({
   title: z.string().trim().min(3, "Policy title is required.").max(180),
@@ -16,8 +21,11 @@ const createPolicySchema = z.object({
   content: z
     .string()
     .trim()
-    .min(20, "Policy body must be at least 20 characters.")
-    .max(60000),
+    .max(500000, "Policy content (including images) is too large.")
+    .refine(
+      (val) => stripHtmlToPlainText(val).length >= 20,
+      "Policy body must contain at least 20 characters of text."
+    ),
   status: z.enum(["DRAFT", "PUBLISHED"]).default("PUBLISHED"),
   dueDate: z.string().optional().nullable(),
 });
@@ -82,13 +90,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const sanitizedContent = isHtmlContent(parsed.data.content)
+      ? sanitizeEmailHtml(parsed.data.content)
+      : parsed.data.content;
+
     const nowIso = new Date().toISOString();
     const policy = await createPolicy({
       title: parsed.data.title,
       category: parsed.data.category,
       version: parsed.data.version,
       summary: parsed.data.summary,
-      content: parsed.data.content,
+      content: sanitizedContent,
       status: parsed.data.status,
       dueDate: parsed.data.dueDate
         ? new Date(parsed.data.dueDate).toISOString()

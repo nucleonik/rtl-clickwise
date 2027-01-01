@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { getPolicyById, listPolicyAcksByUser } from "@/lib/store";
+import { plainTextToEmailHtml, sanitizeEmailHtml } from "@/lib/email-html";
 import { formatDate } from "@/lib/utils";
 import { PolicySignOffClient } from "@/components/employee/PolicySignOffClient";
 
@@ -60,9 +61,12 @@ export default async function EmployeePolicyDetailPage({
           <p className="mt-1 text-sm text-[#4b5565]">{policy.summary}</p>
         </div>
 
-        <div className="border-t border-slate-900/8 pt-5 whitespace-pre-wrap text-sm leading-relaxed text-[#111827]">
-          {policy.content}
-        </div>
+        <div
+          className="border-t border-slate-900/8 pt-5 text-sm leading-relaxed text-[#111827] [&_p]:mb-3 [&_p:last-child]:mb-0 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-2.5 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-1 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_blockquote]:text-[#4b5565] [&_hr]:my-4 [&_hr]:border-slate-200 [&_a]:text-[#0369a1] [&_a]:underline [&_img]:max-w-full [&_img]:h-auto"
+          dangerouslySetInnerHTML={{
+            __html: sanitizeEmailHtml(plainTextToEmailHtml(policy.content)),
+          }}
+        />
       </article>
 
       {/* Digital Sign-Off Box */}

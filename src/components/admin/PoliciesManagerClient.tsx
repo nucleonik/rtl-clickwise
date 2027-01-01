@@ -15,6 +15,8 @@ import {
   Pencil,
 } from "lucide-react";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { plainTextToEmailHtml, stripHtmlToPlainText } from "@/lib/email-html";
+import { RichTextEmailEditor } from "@/components/admin/RichTextEmailEditor";
 
 export interface PolicyAckView {
   id: string;
@@ -148,7 +150,9 @@ export function PoliciesManagerClient({
   const [category, setCategory] = useState(POLICY_TEMPLATES[0].category);
   const [version, setVersion] = useState("1.0");
   const [summary, setSummary] = useState(POLICY_TEMPLATES[0].summary);
-  const [content, setContent] = useState(POLICY_TEMPLATES[0].content);
+  const [content, setContent] = useState(() =>
+    plainTextToEmailHtml(POLICY_TEMPLATES[0].content)
+  );
   const [dueDate, setDueDate] = useState("");
   const [status, setStatus] = useState<"DRAFT" | "PUBLISHED">("PUBLISHED");
 
@@ -186,7 +190,7 @@ export function PoliciesManagerClient({
     setCategory(t.category);
     setVersion("1.0");
     setSummary(t.summary);
-    setContent(t.content);
+    setContent(plainTextToEmailHtml(t.content));
     setDueDate("");
     setStatus("PUBLISHED");
     setTab("editor");
@@ -203,7 +207,7 @@ export function PoliciesManagerClient({
       setVersion(p.version);
     }
     setSummary(p.summary);
-    setContent(p.content);
+    setContent(plainTextToEmailHtml(p.content));
     setDueDate(p.dueDate ? p.dueDate.slice(0, 10) : "");
     setStatus(p.status === "DRAFT" ? "DRAFT" : "PUBLISHED");
     setTab("editor");
@@ -706,18 +710,17 @@ export function PoliciesManagerClient({
               </div>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-[#111827]">
-                Full policy text *
-              </label>
-              <textarea
-                rows={12}
-                required
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-900/15 bg-white p-3.5 text-sm leading-relaxed text-[#111827] focus:border-[#0369a1]"
-              />
-            </div>
+            <RichTextEmailEditor
+              variant="document"
+              label="Full policy text *"
+              value={content}
+              onChange={setContent}
+            />
+            {stripHtmlToPlainText(content).length < 20 && (
+              <p className="text-xs text-amber-700">
+                Enter at least 20 characters of policy text before saving.
+              </p>
+            )}
 
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
               <button
