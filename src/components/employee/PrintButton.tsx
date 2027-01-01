@@ -7,10 +7,10 @@ export function PrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition cursor-pointer"
+      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0369a1] px-4 text-xs font-medium text-white hover:bg-[#075985] cursor-pointer"
     >
-      <Printer className="h-4 w-4" />
-      Print / Save PDF
+      <Printer className="h-3.5 w-3.5" strokeWidth={1.5} />
+      <span>Print or save PDF</span>
     </button>
   );
 }

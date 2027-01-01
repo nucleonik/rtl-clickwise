@@ -63,13 +63,10 @@ export function EmployeesManagerClient({
   const [tab, setTab] = useState<"employees" | "invites">("employees");
   const [inviteMode, setInviteMode] = useState<"single" | "bulk">("single");
 
-  // Single invite state
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [department, setDepartment] = useState("");
   const [role, setRole] = useState<"EMPLOYEE" | "ADMIN">("EMPLOYEE");
-
-  // Bulk CSV paste state
   const [bulkText, setBulkText] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -290,7 +287,7 @@ export function EmployeesManagerClient({
       }
       setActionMessage({
         type: "success",
-        text: `Deleted ${user.name} (${user.email}) and cleaned up ${data.deletedAssignments} assignment(s).`,
+        text: `Deleted ${user.name} (${user.email}) and removed ${data.deletedAssignments} assignment(s).`,
       });
       await reloadData();
     } catch {
@@ -309,91 +306,245 @@ export function EmployeesManagerClient({
     setTimeout(() => setCopiedId(null), 2000);
   }
 
+  function renderRisk(u: EmployeeSummaryRow) {
+    if (u.riskScore === null || !u.riskLevel) {
+      return <span className="font-mono text-xs text-[#6b7487]">—</span>;
+    }
+    const dot =
+      u.riskLevel === "HIGH"
+        ? "bg-red-600"
+        : u.riskLevel === "MEDIUM"
+        ? "bg-amber-600"
+        : "bg-emerald-600";
+    const text =
+      u.riskLevel === "HIGH"
+        ? "text-red-700"
+        : u.riskLevel === "MEDIUM"
+        ? "text-amber-700"
+        : "text-emerald-700";
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums ${text}`}
+      >
+        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+        {u.riskScore}/100
+      </span>
+    );
+  }
+
+  function renderUserActions(u: EmployeeSummaryRow, compact = false) {
+    const btnH = compact ? "h-8 px-2.5 text-xs" : "h-9 px-3 text-xs";
+    return (
+      <div
+        className={`flex flex-wrap items-center gap-1.5 ${
+          compact ? "justify-end" : ""
+        }`}
+      >
+        {u.isActive && (
+          <button
+            type="button"
+            disabled={busyActionId !== null}
+            onClick={() => sendPasswordReset(u)}
+            className={`inline-flex ${btnH} items-center gap-1.5 rounded-lg border border-slate-900/12 bg-white font-medium text-[#111827] hover:bg-[#eceff4] disabled:opacity-60 cursor-pointer`}
+            title="Email a single-use password reset link"
+          >
+            {busyActionId === `reset-${u.id}` ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
+            ) : (
+              <KeyRound className="h-3.5 w-3.5 text-[#0369a1]" strokeWidth={1.5} />
+            )}
+            <span>
+              {busyActionId === `reset-${u.id}` ? "Sending" : "Reset password"}
+            </span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          disabled={busyActionId !== null}
+          onClick={() => toggleUserActive(u)}
+          className={`inline-flex ${btnH} items-center gap-1.5 rounded-lg border border-slate-900/12 bg-white font-medium text-[#4b5565] hover:bg-[#eceff4] hover:text-[#111827] disabled:opacity-60 cursor-pointer`}
+        >
+          {busyActionId === `toggle-${u.id}` ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
+          ) : u.isActive ? (
+            <UserX className="h-3.5 w-3.5 text-[#6b7487]" strokeWidth={1.5} />
+          ) : (
+            <UserCheck className="h-3.5 w-3.5 text-emerald-700" strokeWidth={1.5} />
+          )}
+          <span>
+            {busyActionId === `toggle-${u.id}`
+              ? "Updating"
+              : u.isActive
+              ? "Deactivate"
+              : "Reactivate"}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          disabled={busyActionId !== null}
+          onClick={() => deleteEmployee(u)}
+          className={`inline-flex ${btnH} items-center gap-1.5 rounded-lg border border-red-200 bg-white font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 cursor-pointer`}
+          title="Permanently delete employee and records"
+        >
+          {busyActionId === `delete-${u.id}` ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
+          ) : (
+            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+          )}
+          <span>{busyActionId === `delete-${u.id}` ? "Deleting" : "Delete"}</span>
+        </button>
+      </div>
+    );
+  }
+
+  function renderInviteActions(inv: InvitationRow, compact = false) {
+    const btnH = compact ? "h-8 px-2.5 text-xs" : "h-9 px-3 text-xs";
+    return (
+      <div
+        className={`flex flex-wrap items-center gap-1.5 ${
+          compact ? "justify-end" : ""
+        }`}
+      >
+        {inv.status === "PENDING" && inv.inviteUrl && (
+          <button
+            type="button"
+            onClick={() => copyLink(inv.id, inv.inviteUrl!)}
+            className={`inline-flex ${btnH} items-center gap-1.5 rounded-lg border border-[#0369a1]/25 bg-[#0369a1]/[0.05] font-medium text-[#0369a1] hover:bg-[#0369a1]/10 cursor-pointer`}
+          >
+            {copiedId === inv.id ? (
+              <>
+                <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
+                Copy link
+              </>
+            )}
+          </button>
+        )}
+        {inv.status !== "ACCEPTED" && (
+          <button
+            type="button"
+            disabled={busyActionId === `resend-${inv.id}`}
+            onClick={() => handleResend(inv.id)}
+            className={`inline-flex ${btnH} items-center gap-1.5 rounded-lg border border-slate-900/12 bg-white font-medium text-[#4b5565] hover:bg-[#eceff4] disabled:opacity-60 cursor-pointer`}
+          >
+            {busyActionId === `resend-${inv.id}` ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} />
+            )}
+            <span>
+              {busyActionId === `resend-${inv.id}` ? "Sending" : "Resend"}
+            </span>
+          </button>
+        )}
+        {inv.status === "PENDING" && (
+          <button
+            type="button"
+            disabled={busyActionId === `revoke-${inv.id}`}
+            onClick={() => handleRevoke(inv.id)}
+            className={`inline-flex ${btnH} items-center gap-1.5 rounded-lg border border-red-200 bg-white font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 cursor-pointer`}
+          >
+            {busyActionId === `revoke-${inv.id}` ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
+            ) : (
+              <Ban className="h-3.5 w-3.5" strokeWidth={1.5} />
+            )}
+            <span>Revoke</span>
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Employees &amp; Invitations
+        <h1 className="text-2xl sm:text-[28px] font-medium tracking-[-0.01em] text-[#111827] leading-tight">
+          Employees and invitations
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Invite employees individually or via CSV, manage access, and track
-          individual training progress.
+        <p className="mt-1 text-sm text-[#4b5565]">
+          Invite staff individually or in bulk, issue password reset links, and review risk scores
         </p>
       </div>
 
-      {/* Invite Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-          <div className="flex items-center gap-2">
-            <MailPlus className="h-5 w-5 text-blue-600" />
-            <h2 className="text-base font-bold text-slate-900">
-              Send Employee Invitations
-            </h2>
-          </div>
+      {/* Invite panel */}
+      <section className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-900/8 pb-4">
+          <h2 className="text-base font-medium text-[#111827]">
+            Send invitations
+          </h2>
 
-          <div className="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+          <div className="grid grid-cols-2 sm:inline-flex rounded-lg bg-[#eceff4] p-1 text-xs font-medium">
             <button
               type="button"
               onClick={() => setInviteMode("single")}
-              className={`rounded-md px-3 py-1.5 cursor-pointer ${
+              className={`h-8 rounded-md px-3 cursor-pointer ${
                 inviteMode === "single"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600"
+                  ? "bg-white text-[#111827] shadow-2xs"
+                  : "text-[#4b5565]"
               }`}
             >
-              Single Invite
+              Single invite
             </button>
             <button
               type="button"
               onClick={() => setInviteMode("bulk")}
-              className={`rounded-md px-3 py-1.5 cursor-pointer inline-flex items-center gap-1 ${
+              className={`h-8 rounded-md px-3 cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                 inviteMode === "bulk"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600"
+                  ? "bg-white text-[#111827] shadow-2xs"
+                  : "text-[#4b5565]"
               }`}
             >
-              <Upload className="h-3.5 w-3.5" />
-              Bulk CSV Paste
+              <Upload className="h-3.5 w-3.5" strokeWidth={1.5} />
+              Bulk CSV
             </button>
           </div>
         </div>
 
         {error && (
-          <div className="mt-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+          <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.5} />
             <span>{error}</span>
           </div>
         )}
 
         {successLinks.length > 0 && (
-          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 space-y-2">
-            <div className="flex items-center gap-2 font-semibold">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              Invitation processing complete:
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-900 space-y-2">
+            <div className="flex items-center gap-2 font-medium">
+              <CheckCircle2 className="h-4 w-4 text-emerald-700" strokeWidth={1.5} />
+              Invitations processed
             </div>
-            <ul className="space-y-1.5 text-xs">
+            <ul className="space-y-2 text-xs">
               {successLinks.map((r, i) => (
                 <li
                   key={i}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/80 px-3 py-2 border border-emerald-200"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg bg-white px-3 py-2.5 border border-emerald-200/80"
                 >
-                  <span>
-                    <strong>{r.email}</strong> —{" "}
-                    {r.message || "Invitation created & email triggered"}
+                  <span className="break-all">
+                    <strong className="font-medium text-[#111827]">{r.email}</strong>{" "}
+                    — {r.message || "Invitation created and email sent"}
                   </span>
                   {r.inviteUrl && (
                     <button
                       type="button"
                       onClick={() => copyLink(`res-${i}`, r.inviteUrl!)}
-                      className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                      className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-medium text-white hover:bg-emerald-800 cursor-pointer"
                     >
                       {copiedId === `res-${i}` ? (
                         <>
-                          <Check className="h-3 w-3" /> Copied Link
+                          <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          Copied
                         </>
                       ) : (
                         <>
-                          <Copy className="h-3 w-3" /> Copy Invite Link
+                          <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          Copy invite link
                         </>
                       )}
                     </button>
@@ -414,29 +565,29 @@ export function EmployeesManagerClient({
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="employee@company.com *"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              placeholder="Work email *"
+              className="h-10 rounded-lg border border-slate-900/15 bg-white px-3 text-sm text-[#111827] placeholder:text-[#6b7487]/80 focus:border-[#0369a1]"
             />
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Full Name"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              placeholder="Full name"
+              className="h-10 rounded-lg border border-slate-900/15 bg-white px-3 text-sm text-[#111827] placeholder:text-[#6b7487]/80 focus:border-[#0369a1]"
             />
             <input
               type="text"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
-              placeholder="Department (e.g. Finance)"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              placeholder="Department"
+              className="h-10 rounded-lg border border-slate-900/15 bg-white px-3 text-sm text-[#111827] placeholder:text-[#6b7487]/80 focus:border-[#0369a1]"
             />
             <select
               value={role}
               onChange={(e) =>
                 setRole(e.target.value as "EMPLOYEE" | "ADMIN")
               }
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className="h-10 rounded-lg border border-slate-900/15 bg-white px-3 text-sm text-[#111827] focus:border-[#0369a1]"
             >
               <option value="EMPLOYEE">Employee</option>
               <option value="ADMIN">Admin</option>
@@ -444,21 +595,21 @@ export function EmployeesManagerClient({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0369a1] px-4 text-sm font-medium text-white hover:bg-[#075985] disabled:opacity-60 sm:col-span-2 lg:col-span-1 cursor-pointer"
             >
               {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
               ) : (
-                <MailPlus className="h-4 w-4" />
+                <MailPlus className="h-4 w-4" strokeWidth={1.5} />
               )}
-              Send Invite
+              <span>Send invite</span>
             </button>
           </form>
         ) : (
           <form onSubmit={handleBulkInvite} className="mt-4 space-y-3">
-            <p className="text-xs text-slate-500">
-              Paste one employee per line in CSV format:{" "}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5">
+            <p className="text-xs text-[#6b7487]">
+              One employee per line:{" "}
+              <code className="rounded bg-[#eceff4] px-1.5 py-0.5 font-mono text-[#111827]">
                 email@company.com, Full Name, Department
               </code>
             </p>
@@ -467,55 +618,57 @@ export function EmployeesManagerClient({
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
               placeholder={`sara@company.com, Sara Lee, Engineering\njohn@company.com, John Patel, Finance`}
-              className="w-full rounded-lg border border-slate-300 p-3 font-mono text-xs focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-900/15 bg-white p-3 font-mono text-xs text-[#111827] focus:border-[#0369a1]"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+              className="inline-flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#0369a1] px-5 text-sm font-medium text-white hover:bg-[#075985] disabled:opacity-60 cursor-pointer"
             >
               {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
               ) : (
-                <Upload className="h-4 w-4" />
+                <Upload className="h-4 w-4" strokeWidth={1.5} />
               )}
-              Send Bulk Invitations
+              <span>Send bulk invitations</span>
             </button>
           </form>
         )}
-      </div>
+      </section>
 
-      {/* Directory & Invitations Tabs */}
+      {/* Action banner */}
       {actionMessage && (
         <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
+          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
             actionMessage.type === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-emerald-200 bg-emerald-50 text-emerald-900"
           }`}
         >
-          <span className="flex items-center gap-2">
+          <span className="flex items-start gap-2">
             {actionMessage.type === "error" ? (
-              <AlertCircle className="h-4 w-4 shrink-0" />
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.5} />
             ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-700" strokeWidth={1.5} />
             )}
-            {actionMessage.text}
+            <span>{actionMessage.text}</span>
           </span>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
             {actionMessage.copyUrl && (
               <button
                 type="button"
                 onClick={() => copyLink("reset-url", actionMessage.copyUrl!)}
-                className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0369a1] px-3 text-xs font-medium text-white hover:bg-[#075985] cursor-pointer"
               >
                 {copiedId === "reset-url" ? (
                   <>
-                    <Check className="h-3.5 w-3.5" /> Copied
+                    <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    Copied
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5" /> Copy Reset Link
+                    <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    Copy reset link
                   </>
                 )}
               </button>
@@ -523,7 +676,7 @@ export function EmployeesManagerClient({
             <button
               type="button"
               onClick={() => setActionMessage(null)}
-              className="text-xs font-semibold hover:underline cursor-pointer"
+              className="text-xs font-medium hover:underline cursor-pointer"
             >
               Dismiss
             </button>
@@ -531,291 +684,295 @@ export function EmployeesManagerClient({
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="flex border-b border-slate-200 px-6 pt-3 gap-6">
+      {/* Directory & Invitations */}
+      <section className="rounded-xl border border-slate-900/8 bg-white shadow-2xs overflow-hidden">
+        <div className="flex border-b border-slate-900/8 px-4 sm:px-6 pt-3 gap-6 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setTab("employees")}
-            className={`pb-3 text-sm font-semibold border-b-2 transition cursor-pointer ${
+            className={`pb-3 text-sm font-medium border-b-2 whitespace-nowrap cursor-pointer ${
               tab === "employees"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-800"
+                ? "border-[#0369a1] text-[#111827]"
+                : "border-transparent text-[#6b7487] hover:text-[#111827]"
             }`}
           >
-            Registered Accounts ({users.length})
+            Registered accounts{" "}
+            <span className="ml-1 font-mono text-xs text-[#6b7487] tabular-nums">
+              {users.length}
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setTab("invites")}
-            className={`pb-3 text-sm font-semibold border-b-2 transition cursor-pointer ${
+            className={`pb-3 text-sm font-medium border-b-2 whitespace-nowrap cursor-pointer ${
               tab === "invites"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-800"
+                ? "border-[#0369a1] text-[#111827]"
+                : "border-transparent text-[#6b7487] hover:text-[#111827]"
             }`}
           >
-            Invitation History ({invites.length})
+            Invitation history{" "}
+            <span className="ml-1 font-mono text-xs text-[#6b7487] tabular-nums">
+              {invites.length}
+            </span>
           </button>
         </div>
 
         {tab === "employees" ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                <tr>
-                  <th className="px-6 py-3">Employee</th>
-                  <th className="px-6 py-3">Department</th>
-                  <th className="px-6 py-3">Role</th>
-                  <th className="px-6 py-3">Risk Score</th>
-                  <th className="px-6 py-3">Trainings</th>
-                  <th className="px-6 py-3">Avg Score</th>
-                  <th className="px-6 py-3">Status</th>
-                  <th className="px-6 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/60">
-                    <td className="px-6 py-3.5">
-                      <div className="font-semibold text-slate-900">
-                        {u.name}
-                      </div>
-                      <div className="text-xs text-slate-500">{u.email}</div>
-                    </td>
-                    <td className="px-6 py-3.5 text-slate-600">
-                      {u.department}
-                    </td>
-                    <td className="px-6 py-3.5">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          u.role === "ADMIN"
-                            ? "bg-purple-100 text-purple-800"
-                            : "bg-slate-100 text-slate-700"
-                        }`}
-                      >
-                        {u.role}
-                      </span>
-                    </td>
-                    <td className="px-6 py-3.5">
-                      {u.riskScore !== null && u.riskLevel ? (
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                            u.riskLevel === "HIGH"
-                              ? "bg-red-100 text-red-700"
-                              : u.riskLevel === "MEDIUM"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-emerald-100 text-emerald-800"
-                          }`}
-                        >
-                          {u.riskScore}/100
+          <>
+            {/* Mobile card list */}
+            <div className="divide-y divide-slate-900/8 md:hidden">
+              {users.map((u) => (
+                <div key={u.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-medium text-[#111827]">
+                          {u.name}
                         </span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-3.5 text-slate-700">
-                      <strong>{u.stats.completed}</strong> / {u.stats.assigned}
-                      {u.stats.overdue > 0 && (
-                        <span className="ml-2 text-xs font-semibold text-red-600">
-                          ({u.stats.overdue} overdue)
+                        <span className="rounded bg-[#eceff4] px-1.5 py-0.5 text-[11px] font-medium text-[#4b5565]">
+                          {u.role === "ADMIN" ? "Admin" : "Employee"}
                         </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-3.5 text-slate-700">
-                      {u.stats.avgScore !== null ? `${u.stats.avgScore}%` : "—"}
-                    </td>
-                    <td className="px-6 py-3.5">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          u.isActive
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-red-100 text-red-700"
-                        }`}
-                      >
-                        {u.isActive ? "Active" : "Inactive"}
-                      </span>
-                    </td>
-                    <td className="px-6 py-3.5 text-right">
-                      <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
-                        {u.isActive && (
-                          <button
-                            type="button"
-                            disabled={busyActionId !== null}
-                            onClick={() => sendPasswordReset(u)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-60 cursor-pointer"
-                            title="Email a single-use password reset link to this user"
-                          >
-                            {busyActionId === `reset-${u.id}` ? (
-                              <>
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                Sending...
-                              </>
-                            ) : (
-                              <>
-                                <KeyRound className="h-3.5 w-3.5" />
-                                Reset Password
-                              </>
-                            )}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={busyActionId !== null}
-                          onClick={() => toggleUserActive(u)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
-                        >
-                          {busyActionId === `toggle-${u.id}` ? (
-                            <>
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              Updating...
-                            </>
-                          ) : u.isActive ? (
-                            <>
-                              <UserX className="h-3.5 w-3.5 text-amber-600" />
-                              Deactivate
-                            </>
-                          ) : (
-                            <>
-                              <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
-                              Reactivate
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyActionId !== null}
-                          onClick={() => deleteEmployee(u)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/70 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-60 cursor-pointer"
-                          title="Permanently delete employee and their records"
-                        >
-                          {busyActionId === `delete-${u.id}` ? (
-                            <>
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              Deleting...
-                            </>
-                          ) : (
-                            <>
-                              <Trash2 className="h-3.5 w-3.5" />
-                              Delete
-                            </>
-                          )}
-                        </button>
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            {invites.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
-                No invitations sent yet.
-              </div>
-            ) : (
+                      <div className="truncate text-xs text-[#6b7487]">
+                        {u.email}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${
+                        u.isActive ? "text-emerald-700" : "text-red-700"
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          u.isActive ? "bg-emerald-600" : "bg-red-600"
+                        }`}
+                      />
+                      {u.isActive ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#f5f7fa] p-2.5 text-xs">
+                    <div>
+                      <span className="block text-[#6b7487]">Department</span>
+                      <span className="font-medium text-[#111827] truncate block">
+                        {u.department || "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[#6b7487]">Risk score</span>
+                      <div className="mt-0.5">{renderRisk(u)}</div>
+                    </div>
+                    <div>
+                      <span className="block text-[#6b7487]">Trainings</span>
+                      <span className="font-mono font-medium tabular-nums text-[#111827]">
+                        {u.stats.completed}/{u.stats.assigned}
+                        {u.stats.avgScore !== null && ` · ${u.stats.avgScore}%`}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pt-0.5">{renderUserActions(u, false)}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+                <thead className="border-b border-slate-900/8 bg-[#f5f7fa] text-xs font-medium text-[#6b7487]">
                   <tr>
-                    <th className="px-6 py-3">Invitee</th>
-                    <th className="px-6 py-3">Department</th>
-                    <th className="px-6 py-3">Status</th>
-                    <th className="px-6 py-3">Expires</th>
-                    <th className="px-6 py-3 text-right">Actions</th>
+                    <th className="px-6 py-3 font-medium">Employee</th>
+                    <th className="px-4 py-3 font-medium">Department</th>
+                    <th className="px-4 py-3 font-medium">Role</th>
+                    <th className="px-4 py-3 font-medium">Risk score</th>
+                    <th className="px-4 py-3 font-medium text-right">
+                      Trainings
+                    </th>
+                    <th className="px-4 py-3 font-medium text-right">
+                      Avg score
+                    </th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-6 py-3 font-medium text-right">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {invites.map((inv) => (
-                    <tr key={inv.id} className="hover:bg-slate-50/60">
+                <tbody className="divide-y divide-slate-900/6">
+                  {users.map((u) => (
+                    <tr key={u.id} className="hover:bg-[#f5f7fa]/70">
                       <td className="px-6 py-3.5">
-                        <div className="font-semibold text-slate-900">
-                          {inv.email}
+                        <div className="font-medium text-[#111827]">
+                          {u.name}
                         </div>
-                        {inv.name && (
-                          <div className="text-xs text-slate-500">
-                            {inv.name}
-                          </div>
-                        )}
+                        <div className="text-xs text-[#6b7487]">{u.email}</div>
                       </td>
-                      <td className="px-6 py-3.5 text-slate-600">
-                        {inv.department || "—"}
+                      <td className="px-4 py-3.5 text-[#4b5565]">
+                        {u.department || "—"}
                       </td>
-                      <td className="px-6 py-3.5">
+                      <td className="px-4 py-3.5">
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                            inv.status === "ACCEPTED"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : inv.status === "PENDING"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-slate-200 text-slate-600"
+                          className={`rounded px-2 py-0.5 text-xs font-medium ${
+                            u.role === "ADMIN"
+                              ? "bg-[#111827] text-white"
+                              : "bg-[#eceff4] text-[#4b5565]"
                           }`}
                         >
-                          {inv.status}
+                          {u.role === "ADMIN" ? "Admin" : "Employee"}
                         </span>
                       </td>
-                      <td className="px-6 py-3.5 text-xs text-slate-500">
-                        {formatDate(inv.expiresAt)}
+                      <td className="px-4 py-3.5">{renderRisk(u)}</td>
+                      <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-[#111827]">
+                        {u.stats.completed}/{u.stats.assigned}
+                        {u.stats.overdue > 0 && (
+                          <span className="ml-1.5 text-red-700">
+                            ({u.stats.overdue} overdue)
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-[#4b5565]">
+                        {u.stats.avgScore !== null
+                          ? `${u.stats.avgScore}%`
+                          : "—"}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+                            u.isActive ? "text-emerald-700" : "text-red-700"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              u.isActive ? "bg-emerald-600" : "bg-red-600"
+                            }`}
+                          />
+                          {u.isActive ? "Active" : "Inactive"}
+                        </span>
                       </td>
                       <td className="px-6 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          {inv.status === "PENDING" && inv.inviteUrl && (
-                            <button
-                              type="button"
-                              onClick={() => copyLink(inv.id, inv.inviteUrl!)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100 cursor-pointer"
-                            >
-                              {copiedId === inv.id ? (
-                                <>
-                                  <Check className="h-3.5 w-3.5" /> Copied
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3.5 w-3.5" /> Copy Link
-                                </>
-                              )}
-                            </button>
-                          )}
-                          {inv.status !== "ACCEPTED" && (
-                            <button
-                              type="button"
-                              disabled={busyActionId === `resend-${inv.id}`}
-                              onClick={() => handleResend(inv.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
-                            >
-                              {busyActionId === `resend-${inv.id}` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <RefreshCw className="h-3.5 w-3.5" />
-                              )}
-                              {busyActionId === `resend-${inv.id}`
-                                ? "Sending..."
-                                : "Resend"}
-                            </button>
-                          )}
-                          {inv.status === "PENDING" && (
-                            <button
-                              type="button"
-                              disabled={busyActionId === `revoke-${inv.id}`}
-                              onClick={() => handleRevoke(inv.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60 cursor-pointer"
-                            >
-                              {busyActionId === `revoke-${inv.id}` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Ban className="h-3.5 w-3.5" />
-                              )}
-                              Revoke
-                            </button>
-                          )}
-                        </div>
+                        {renderUserActions(u, true)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            )}
+            </div>
+          </>
+        ) : invites.length === 0 ? (
+          <div className="p-8 text-center text-sm text-[#6b7487]">
+            No invitations sent yet.
           </div>
+        ) : (
+          <>
+            {/* Mobile invite cards */}
+            <div className="divide-y divide-slate-900/8 md:hidden">
+              {invites.map((inv) => (
+                <div key={inv.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium text-[#111827]">
+                        {inv.email}
+                      </div>
+                      <div className="text-xs text-[#6b7487]">
+                        {inv.name || "Unnamed"}
+                        {inv.department ? ` · ${inv.department}` : ""}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${
+                        inv.status === "ACCEPTED"
+                          ? "text-emerald-700"
+                          : inv.status === "PENDING"
+                          ? "text-amber-700"
+                          : "text-[#6b7487]"
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          inv.status === "ACCEPTED"
+                            ? "bg-emerald-600"
+                            : inv.status === "PENDING"
+                            ? "bg-amber-600"
+                            : "bg-[#6b7487]"
+                        }`}
+                      />
+                      {inv.status.charAt(0) + inv.status.slice(1).toLowerCase()}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#6b7487] tabular-nums">
+                    Expires {formatDate(inv.expiresAt)}
+                  </div>
+                  <div>{renderInviteActions(inv, false)}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop invite table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-900/8 bg-[#f5f7fa] text-xs font-medium text-[#6b7487]">
+                  <tr>
+                    <th className="px-6 py-3 font-medium">Invitee</th>
+                    <th className="px-4 py-3 font-medium">Department</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">Expires</th>
+                    <th className="px-6 py-3 font-medium text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-900/6">
+                  {invites.map((inv) => (
+                    <tr key={inv.id} className="hover:bg-[#f5f7fa]/70">
+                      <td className="px-6 py-3.5">
+                        <div className="font-medium text-[#111827]">
+                          {inv.email}
+                        </div>
+                        {inv.name && (
+                          <div className="text-xs text-[#6b7487]">
+                            {inv.name}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-[#4b5565]">
+                        {inv.department || "—"}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+                            inv.status === "ACCEPTED"
+                              ? "text-emerald-700"
+                              : inv.status === "PENDING"
+                              ? "text-amber-700"
+                              : "text-[#6b7487]"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              inv.status === "ACCEPTED"
+                                ? "bg-emerald-600"
+                                : inv.status === "PENDING"
+                                ? "bg-amber-600"
+                                : "bg-[#6b7487]"
+                            }`}
+                          />
+                          {inv.status.charAt(0) +
+                            inv.status.slice(1).toLowerCase()}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-[#6b7487]">
+                        {formatDate(inv.expiresAt)}
+                      </td>
+                      <td className="px-6 py-3.5 text-right">
+                        {renderInviteActions(inv, true)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
-      </div>
+      </section>
     </div>
   );
 }

@@ -46,69 +46,71 @@ export function TrainingExperience({
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-900/12 bg-white px-3 text-xs font-medium text-[#111827] hover:bg-[#eceff4]"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Dashboard
+          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
+          <span>My training</span>
         </Link>
-        <span className="text-xs font-medium text-slate-500">
-          Due: {dueDateLabel}
+        <span className="font-mono text-xs text-[#6b7487] tabular-nums">
+          Due {dueDateLabel}
         </span>
       </div>
 
       {/* Training Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+      <div className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs">
+        <span className="rounded bg-[#eceff4] px-2 py-0.5 text-xs font-medium text-[#4b5565]">
           {category}
         </span>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900">{title}</h1>
-        <p className="mt-1.5 text-sm text-slate-600">{description}</p>
+        <h1 className="mt-2.5 text-xl sm:text-2xl font-medium tracking-[-0.01em] text-[#111827]">
+          {title}
+        </h1>
+        <p className="mt-1.5 text-sm text-[#4b5565]">{description}</p>
 
-        {/* Step Indicator */}
-        <div className="mt-5 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4 text-xs">
+        {/* Responsive step indicator: stacks on small phones, 3-col on sm+ */}
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2 border-t border-slate-900/8 pt-4 text-xs">
           <div
-            className={`flex items-center gap-2 rounded-lg px-3 py-2 font-medium ${
+            className={`flex h-9 items-center gap-2 rounded-lg px-3 font-medium ${
               videoCompleted
                 ? "bg-emerald-50 text-emerald-800"
-                : "bg-blue-50 text-blue-800"
+                : "bg-[#0369a1]/[0.08] text-[#0369a1]"
             }`}
           >
             {videoCompleted ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
             ) : (
-              <Video className="h-4 w-4 shrink-0" />
+              <Video className="h-4 w-4 shrink-0" strokeWidth={1.5} />
             )}
-            <span>1. Watch Full Video</span>
+            <span>1. Watch full video</span>
           </div>
 
           <div
-            className={`flex items-center gap-2 rounded-lg px-3 py-2 font-medium ${
+            className={`flex h-9 items-center gap-2 rounded-lg px-3 font-medium ${
               passed
                 ? "bg-emerald-50 text-emerald-800"
                 : videoCompleted
-                ? "bg-blue-50 text-blue-800"
-                : "bg-slate-100 text-slate-500"
+                ? "bg-[#0369a1]/[0.08] text-[#0369a1]"
+                : "bg-[#f5f7fa] text-[#6b7487]"
             }`}
           >
             {passed ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
             ) : (
-              <ClipboardCheck className="h-4 w-4 shrink-0" />
+              <ClipboardCheck className="h-4 w-4 shrink-0" strokeWidth={1.5} />
             )}
-            <span>2. Pass MCQ Check</span>
+            <span>2. Pass MCQ check</span>
           </div>
 
           <div
-            className={`flex items-center gap-2 rounded-lg px-3 py-2 font-medium ${
+            className={`flex h-9 items-center gap-2 rounded-lg px-3 font-medium ${
               passed
                 ? "bg-emerald-50 text-emerald-800"
-                : "bg-slate-100 text-slate-500"
+                : "bg-[#f5f7fa] text-[#6b7487]"
             }`}
           >
-            <Award className="h-4 w-4 shrink-0" />
+            <Award className="h-4 w-4 shrink-0" strokeWidth={1.5} />
             <span>3. Certificate</span>
           </div>
         </div>

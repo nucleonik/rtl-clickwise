@@ -147,62 +147,60 @@ export function CampaignDetailClient({
   return (
     <div className="space-y-6">
       {/* Back + Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <Link
           href="/admin/phishing"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="inline-flex h-9 self-start items-center gap-1.5 rounded-lg border border-slate-900/12 bg-white px-3 text-xs font-medium text-[#111827] hover:bg-[#eceff4]"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          All Phishing Campaigns
+          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
+          <span>All campaigns</span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
           <a
             href={`/api/admin/phishing/export?campaignId=${campaign.id}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-900/12 bg-white px-3.5 text-xs font-medium text-[#111827] hover:bg-[#eceff4]"
           >
-            <Download className="h-3.5 w-3.5" />
-            Export Campaign CSV
+            <Download className="h-3.5 w-3.5 text-[#4b5565]" strokeWidth={1.5} />
+            <span>Export CSV</span>
           </a>
           <button
             type="button"
             disabled={deleting}
             onClick={handleDelete}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50/70 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-white px-3.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 cursor-pointer"
           >
             {deleting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
             ) : (
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
             )}
-            Delete Campaign
+            <span>Delete campaign</span>
           </button>
         </div>
       </div>
 
       {/* Campaign Header Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+      <div className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="text-xl sm:text-2xl font-medium tracking-[-0.01em] text-[#111827]">
                 {campaign.name}
               </h1>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+              <span className="font-mono text-xs text-[#6b7487] tabular-nums">
                 Sent {formatDateTime(campaign.sentAt)}
               </span>
             </div>
-            <p className="text-sm text-slate-600">
-              From: <strong>{campaign.senderFromName}</strong> &lt;
-              {campaign.senderEmail}&gt; · Subject:{" "}
-              <span className="font-medium text-slate-900">
-                {campaign.subject}
-              </span>
+            <p className="text-sm text-[#4b5565]">
+              From <strong className="font-medium text-[#111827]">{campaign.senderFromName}</strong>{" "}
+              &lt;{campaign.senderEmail}&gt; · Subject:{" "}
+              <span className="text-[#111827]">{campaign.subject}</span>
             </p>
             {campaign.remedialTrainingTitle && (
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 mt-1">
-                <BookOpen className="h-3.5 w-3.5" />
-                Auto-Assigns on Click: {campaign.remedialTrainingTitle} (due in{" "}
+              <div className="inline-flex items-center gap-1.5 rounded-md bg-[#eceff4] px-2.5 py-1 text-xs font-medium text-[#4b5565] mt-1">
+                <BookOpen className="h-3.5 w-3.5 text-[#0369a1]" strokeWidth={1.5} />
+                Auto-assigns on click: {campaign.remedialTrainingTitle} (due in{" "}
                 {campaign.remedialDueDays} days)
               </div>
             )}
@@ -211,61 +209,73 @@ export function CampaignDetailClient({
           <button
             type="button"
             onClick={() => setShowEmailPreview((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="inline-flex h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-900/12 bg-white px-3 text-xs font-medium text-[#111827] hover:bg-[#eceff4] cursor-pointer"
           >
-            <Mail className="h-3.5 w-3.5 text-blue-600" />
-            {showEmailPreview ? "Hide Sent Email" : "Preview Sent Email"}
+            <Mail className="h-3.5 w-3.5 text-[#0369a1]" strokeWidth={1.5} />
+            <span>{showEmailPreview ? "Hide email" : "Preview email"}</span>
             {showEmailPreview ? (
-              <ChevronUp className="h-3.5 w-3.5" />
+              <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.5} />
             ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} />
             )}
           </button>
         </div>
 
         {showEmailPreview && (
-          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700 space-y-2">
+          <div className="mt-4 rounded-lg border border-slate-900/8 bg-[#f5f7fa] p-4 text-xs text-[#4b5565] space-y-2">
             <div>
-              <span className="font-semibold text-slate-500">Subject:</span>{" "}
-              <strong className="text-slate-900">{campaign.subject}</strong>
+              <span className="text-[#6b7487]">Subject:</span>{" "}
+              <strong className="font-medium text-[#111827]">
+                {campaign.subject}
+              </strong>
             </div>
-            <pre className="whitespace-pre-wrap font-sans rounded-lg border border-slate-200 bg-white p-3.5 text-slate-700 leading-relaxed">
+            <pre className="whitespace-pre-wrap font-sans rounded-lg border border-slate-900/8 bg-white p-3.5 text-[#111827] leading-relaxed">
               {campaign.bodyText}
             </pre>
-            <div className="text-[11px] text-slate-500">
-              Button Label: <strong>{campaign.linkLabel}</strong>
+            <div className="text-xs text-[#6b7487]">
+              Button label: <strong className="font-medium text-[#111827]">{campaign.linkLabel}</strong>
             </div>
           </div>
         )}
       </div>
 
       {/* Campaign Score & Breakdown KPIs */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-500">
-              Campaign Security Score
-            </span>
-            <Award className="h-4 w-4 text-blue-600" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="text-3xl font-extrabold text-slate-900">
-              {stats.campaignScore}
-              <span className="text-sm font-medium text-slate-400"> / 100</span>
+      <div className="grid grid-cols-3 gap-3 sm:gap-4 lg:grid-cols-5">
+        <div className="col-span-3 lg:col-span-2 rounded-xl border border-slate-900/10 bg-white p-5 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#6b7487]">
+              Campaign security score
             </span>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${scoreBadgeStyle(
-                stats.campaignScore
-              )}`}
+              className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+                stats.campaignScore >= 80
+                  ? "text-emerald-700"
+                  : stats.campaignScore >= 50
+                  ? "text-amber-700"
+                  : "text-red-700"
+              }`}
             >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${scoreBarStyle(
+                  stats.campaignScore
+                )}`}
+              />
               {stats.campaignScore >= 80
                 ? "Strong"
                 : stats.campaignScore >= 50
-                ? "Needs Attention"
-                : "High Vulnerability"}
+                ? "Needs attention"
+                : "High vulnerability"}
             </span>
           </div>
-          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="font-mono text-3xl font-medium tabular-nums text-[#111827] leading-none">
+              {stats.campaignScore}
+            </span>
+            <span className="font-mono text-sm tabular-nums text-[#6b7487]">
+              / 100
+            </span>
+          </div>
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#eceff4]">
             <div
               className={`h-full rounded-full ${scoreBarStyle(
                 stats.campaignScore
@@ -273,88 +283,83 @@ export function CampaignDetailClient({
               style={{ width: `${Math.max(4, stats.campaignScore)}%` }}
             />
           </div>
-          <p className="mt-2 text-[11px] text-slate-500">
-            Scoring: Safe = 100 pts · Opened Only = 60 pts · Clicked Link = 0
-            pts
+          <p className="mt-2.5 text-xs text-[#6b7487]">
+            Safe = 100 pts · Opened only = 60 pts · Clicked = 0 pts
           </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-emerald-700">
-              Safe (100 pts)
-            </span>
-            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+        <div className="rounded-xl border border-slate-900/8 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6b7487]">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+            <span>Safe</span>
           </div>
-          <div className="mt-2 text-3xl font-bold text-emerald-700">
+          <div className="mt-2.5 font-mono text-2xl sm:text-3xl font-medium tabular-nums text-emerald-700 leading-none">
             {stats.safeCount}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            {safePct}% did not open
+          <p className="mt-2 text-xs text-[#6b7487] tabular-nums">
+            {safePct}% not opened
           </p>
         </div>
 
-        <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-amber-700">
-              Opened Only (60 pts)
-            </span>
-            <Eye className="h-4 w-4 text-amber-600" />
+        <div className="rounded-xl border border-slate-900/8 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6b7487]">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+            <span>Opened only</span>
           </div>
-          <div className="mt-2 text-3xl font-bold text-amber-700">
+          <div className="mt-2.5 font-mono text-2xl sm:text-3xl font-medium tabular-nums text-amber-700 leading-none">
             {stats.openedOnlyCount}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            {openedOnlyPct}% opened without clicking
+          <p className="mt-2 text-xs text-[#6b7487] tabular-nums">
+            {openedOnlyPct}% no click
           </p>
         </div>
 
-        <div className="rounded-2xl border border-red-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-red-700">
-              Clicked Link (0 pts)
-            </span>
-            <MousePointerClick className="h-4 w-4 text-red-600" />
+        <div className="rounded-xl border border-slate-900/8 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6b7487]">
+            <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
+            <span>Clicked</span>
           </div>
-          <div className="mt-2 text-3xl font-bold text-red-600">
+          <div className="mt-2.5 font-mono text-2xl sm:text-3xl font-medium tabular-nums text-red-700 leading-none">
             {stats.clickedCount}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            {clickedPct}% clicked phishing link
+          <p className="mt-2 text-xs text-[#6b7487] tabular-nums">
+            {clickedPct}% clicked link
           </p>
         </div>
       </div>
 
       {/* Department Score Breakdown for This Campaign */}
       {departmentBreakdown.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold text-slate-900 mb-3">
-            Department Scores in This Campaign
+        <div className="rounded-xl border border-slate-900/8 bg-white p-5 shadow-2xs">
+          <h2 className="text-sm font-medium text-[#111827] mb-3">
+            Department scores
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {departmentBreakdown.map((d) => (
               <div
                 key={d.department}
-                className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5"
+                className="rounded-lg border border-slate-900/8 bg-[#f5f7fa] p-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-900 truncate">
+                  <span className="text-xs font-medium text-[#111827] truncate">
                     {d.department}
                   </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${scoreBadgeStyle(
-                      d.avgScore
-                    )}`}
+                    className={`font-mono text-xs font-medium tabular-nums ${
+                      d.avgScore >= 80
+                        ? "text-emerald-700"
+                        : d.avgScore >= 50
+                        ? "text-amber-700"
+                        : "text-red-700"
+                    }`}
                   >
                     {d.avgScore}/100
                   </span>
                 </div>
-                <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                <div className="mt-2 flex items-center justify-between font-mono text-xs tabular-nums">
                   <span className="text-emerald-700">{d.safe} safe</span>
                   <span className="text-amber-700">{d.openedOnly} opened</span>
-                  <span className="text-red-600 font-semibold">
-                    {d.clicked} clicked
-                  </span>
+                  <span className="text-red-700">{d.clicked} clicked</span>
                 </div>
               </div>
             ))}
@@ -362,58 +367,60 @@ export function CampaignDetailClient({
         </div>
       )}
 
-      {/* Employee Results Table (Full Campaign Roster & Individual Scores) */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Employee Results &amp; Individual Scores ({filteredTargets.length}{" "}
-              of {targets.length})
-            </h2>
-            <p className="text-xs text-slate-500">
-              Every targeted employee&apos;s individual score, open/click
-              timestamps, and remedial training status.
-            </p>
-          </div>
+      {/* Employee Results Roster */}
+      <div className="rounded-xl border border-slate-900/8 bg-white shadow-2xs overflow-hidden">
+        <div className="border-b border-slate-900/8 px-4 sm:px-6 py-4">
+          <h2 className="text-base font-medium text-[#111827]">
+            Employee results{" "}
+            <span className="font-mono text-xs text-[#6b7487] tabular-nums">
+              ({filteredTargets.length} of {targets.length})
+            </span>
+          </h2>
+          <p className="mt-0.5 text-xs text-[#6b7487]">
+            Individual scores, open and click timestamps, and remedial training status
+          </p>
         </div>
 
         {/* Filters */}
-        <div className="grid grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50/70 p-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-900/8 bg-[#f5f7fa] p-4 sm:grid-cols-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b7487]"
+              strokeWidth={1.5}
+            />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search employee name or email..."
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs focus:border-blue-500 focus:outline-none"
+              placeholder="Search employees"
+              className="h-10 w-full rounded-lg border border-slate-900/15 bg-white pl-9 pr-3 text-sm text-[#111827] focus:border-[#0369a1]"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+            className="h-10 rounded-lg border border-slate-900/15 bg-white px-3 text-sm text-[#111827] focus:border-[#0369a1]"
           >
-            <option value="ALL">All Results ({targets.length})</option>
+            <option value="ALL">All results ({targets.length})</option>
             <option value="CLICKED">
-              Clicked Link — 0 pts ({stats.clickedCount})
+              Clicked link · 0 pts ({stats.clickedCount})
             </option>
             <option value="OPENED">
-              Opened Only — 60 pts ({stats.openedOnlyCount})
+              Opened only · 60 pts ({stats.openedOnlyCount})
             </option>
-            <option value="SAFE">Safe — 100 pts ({stats.safeCount})</option>
+            <option value="SAFE">Safe · 100 pts ({stats.safeCount})</option>
             {stats.failedCount > 0 && (
-              <option value="FAILED">Send Failed ({stats.failedCount})</option>
+              <option value="FAILED">Send failed ({stats.failedCount})</option>
             )}
           </select>
 
           <select
             value={deptFilter}
             onChange={(e) => setDeptFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+            className="h-10 rounded-lg border border-slate-900/15 bg-white px-3 text-sm text-[#111827] focus:border-[#0369a1]"
           >
-            <option value="ALL">All Departments</option>
+            <option value="ALL">All departments</option>
             {departments.map((d) => (
               <option key={d} value={d}>
                 {d}
@@ -422,127 +429,229 @@ export function CampaignDetailClient({
           </select>
         </div>
 
-        <div className="overflow-x-auto">
-          {filteredTargets.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">
-              No employees match your current filter.
-            </div>
-          ) : (
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                <tr>
-                  <th className="px-6 py-3">Employee</th>
-                  <th className="px-6 py-3">Department</th>
-                  <th className="px-6 py-3">Score</th>
-                  <th className="px-6 py-3">Result Status</th>
-                  <th className="px-6 py-3">Opened</th>
-                  <th className="px-6 py-3">Clicked</th>
-                  <th className="px-6 py-3">Remedial Training</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredTargets.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50/70">
-                    <td className="px-6 py-3.5">
-                      <div className="font-semibold text-slate-900">
+        {filteredTargets.length === 0 ? (
+          <div className="p-8 text-center text-sm text-[#6b7487]">
+            No employees match your current filter.
+          </div>
+        ) : (
+          <>
+            {/* Mobile cards */}
+            <div className="divide-y divide-slate-900/8 md:hidden">
+              {filteredTargets.map((t) => (
+                <div key={t.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium text-[#111827]">
                         {t.employeeName}
                       </div>
-                      <div className="text-xs text-slate-500">
-                        {t.employeeEmail}
+                      <div className="truncate text-xs text-[#6b7487]">
+                        {t.department} · {t.employeeEmail}
                       </div>
+                    </div>
+                    <span
+                      className={`shrink-0 font-mono text-xs font-medium tabular-nums ${
+                        t.score === null
+                          ? "text-[#6b7487]"
+                          : t.score >= 80
+                          ? "text-emerald-700"
+                          : t.score >= 50
+                          ? "text-amber-700"
+                          : "text-red-700"
+                      }`}
+                    >
+                      {t.score !== null ? `${t.score} / 100` : "—"}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {t.status === "FAILED" ? (
+                      <span className="inline-flex items-center gap-1.5 text-[#6b7487]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#6b7487]" />
+                        Send failed
+                      </span>
+                    ) : t.status === "CLICKED" ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-red-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
+                        Clicked link
+                      </span>
+                    ) : t.status === "OPENED" ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-amber-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                        Opened only
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                        Safe
+                      </span>
+                    )}
+
+                    {t.remedialAssignedAt && (
+                      <span className="rounded bg-[#eceff4] px-2 py-0.5 text-[11px] font-medium text-[#4b5565]">
+                        Remedial:{" "}
+                        {t.remedialTrainingStatus === "COMPLETED"
+                          ? "Completed"
+                          : t.remedialTrainingStatus === "WATCHING"
+                          ? "Watching"
+                          : t.remedialTrainingStatus === "QUIZ_PENDING"
+                          ? "Quiz pending"
+                          : "Assigned"}
+                      </span>
+                    )}
+                  </div>
+
+                  {(t.openedAt || t.clickedAt || t.deliveryError) && (
+                    <div className="rounded-lg bg-[#f5f7fa] p-2.5 text-xs text-[#4b5565] space-y-1 font-mono tabular-nums">
+                      {t.openedAt && (
+                        <div>
+                          Opened: {formatDateTime(t.openedAt)} ({t.openCount}×)
+                        </div>
+                      )}
+                      {t.clickedAt && (
+                        <div className="text-red-700">
+                          Clicked: {formatDateTime(t.clickedAt)} ({t.clickCount}×)
+                        </div>
+                      )}
                       {t.deliveryError && (
-                        <div className="text-xs text-red-600 mt-0.5">
+                        <div className="font-sans text-red-700">
                           Error: {t.deliveryError}
                         </div>
                       )}
-                    </td>
-                    <td className="px-6 py-3.5 text-xs text-slate-600">
-                      {t.department}
-                    </td>
-                    <td className="px-6 py-3.5">
-                      {t.score !== null ? (
-                        <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-extrabold ${scoreBadgeStyle(
-                            t.score
-                          )}`}
-                        >
-                          {t.score} / 100
-                        </span>
-                      ) : (
-                        <span className="text-xs text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-3.5">
-                      {t.status === "FAILED" ? (
-                        <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                          Send Failed
-                        </span>
-                      ) : t.status === "CLICKED" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
-                          <AlertTriangle className="h-3 w-3" />
-                          High Risk — Clicked
-                        </span>
-                      ) : t.status === "OPENED" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                          <Eye className="h-3 w-3" />
-                          Warning — Opened
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Safe — Not Opened
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-3.5 text-xs text-slate-600 whitespace-nowrap">
-                      {t.openedAt ? (
-                        <>
-                          {formatDateTime(t.openedAt)}{" "}
-                          <span className="text-slate-400">
-                            ({t.openCount}×)
-                          </span>
-                        </>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-6 py-3.5 text-xs whitespace-nowrap">
-                      {t.clickedAt ? (
-                        <span className="font-semibold text-red-700">
-                          {formatDateTime(t.clickedAt)} ({t.clickCount}×)
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-3.5 text-xs">
-                      {t.remedialAssignedAt ? (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
-                            t.remedialTrainingStatus === "COMPLETED"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-blue-50 text-blue-700"
-                          }`}
-                        >
-                          <BookOpen className="h-3 w-3" />
-                          {t.remedialTrainingStatus === "COMPLETED"
-                            ? "Completed"
-                            : t.remedialTrainingStatus === "WATCHING"
-                            ? "Watching"
-                            : t.remedialTrainingStatus === "QUIZ_PENDING"
-                            ? "Quiz Pending"
-                            : "Assigned"}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-900/8 bg-[#f5f7fa] text-xs font-medium text-[#6b7487]">
+                  <tr>
+                    <th className="px-6 py-3 font-medium">Employee</th>
+                    <th className="px-4 py-3 font-medium">Department</th>
+                    <th className="px-4 py-3 font-medium text-right">Score</th>
+                    <th className="px-4 py-3 font-medium">Result</th>
+                    <th className="px-4 py-3 font-medium">Opened</th>
+                    <th className="px-4 py-3 font-medium">Clicked</th>
+                    <th className="px-6 py-3 font-medium">Remedial training</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+                </thead>
+                <tbody className="divide-y divide-slate-900/6">
+                  {filteredTargets.map((t) => (
+                    <tr key={t.id} className="hover:bg-[#f5f7fa]/70">
+                      <td className="px-6 py-3.5">
+                        <div className="font-medium text-[#111827]">
+                          {t.employeeName}
+                        </div>
+                        <div className="text-xs text-[#6b7487]">
+                          {t.employeeEmail}
+                        </div>
+                        {t.deliveryError && (
+                          <div className="text-xs text-red-700 mt-0.5">
+                            Error: {t.deliveryError}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-[#4b5565]">
+                        {t.department}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono text-xs font-medium tabular-nums">
+                        {t.score !== null ? (
+                          <span
+                            className={
+                              t.score >= 80
+                                ? "text-emerald-700"
+                                : t.score >= 50
+                                ? "text-amber-700"
+                                : "text-red-700"
+                            }
+                          >
+                            {t.score} / 100
+                          </span>
+                        ) : (
+                          <span className="text-[#6b7487]">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs">
+                        {t.status === "FAILED" ? (
+                          <span className="inline-flex items-center gap-1.5 text-[#6b7487]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#6b7487]" />
+                            Send failed
+                          </span>
+                        ) : t.status === "CLICKED" ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-red-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
+                            Clicked link
+                          </span>
+                        ) : t.status === "OPENED" ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-amber-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                            Opened only
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                            Safe
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-[#4b5565] whitespace-nowrap">
+                        {t.openedAt ? (
+                          <>
+                            {formatDateTime(t.openedAt)}{" "}
+                            <span className="text-[#6b7487]">
+                              ({t.openCount}×)
+                            </span>
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-xs tabular-nums whitespace-nowrap">
+                        {t.clickedAt ? (
+                          <span className="font-medium text-red-700">
+                            {formatDateTime(t.clickedAt)} ({t.clickCount}×)
+                          </span>
+                        ) : (
+                          <span className="text-[#6b7487]">—</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-3.5 text-xs">
+                        {t.remedialAssignedAt ? (
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-medium ${
+                              t.remedialTrainingStatus === "COMPLETED"
+                                ? "text-emerald-700"
+                                : "text-[#0369a1]"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                t.remedialTrainingStatus === "COMPLETED"
+                                  ? "bg-emerald-600"
+                                  : "bg-[#0369a1]"
+                              }`}
+                            />
+                            {t.remedialTrainingStatus === "COMPLETED"
+                              ? "Completed"
+                              : t.remedialTrainingStatus === "WATCHING"
+                              ? "Watching"
+                              : t.remedialTrainingStatus === "QUIZ_PENDING"
+                              ? "Quiz pending"
+                              : "Assigned"}
+                          </span>
+                        ) : (
+                          <span className="text-[#6b7487]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

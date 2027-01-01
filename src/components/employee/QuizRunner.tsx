@@ -154,57 +154,58 @@ export function QuizRunner({
 
   if (result) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+      <div className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs">
         <div
-          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl p-5 ${
+          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl p-4 sm:p-5 ${
             result.passed
-              ? "bg-emerald-50 border border-emerald-200"
-              : "bg-red-50 border border-red-200"
+              ? "bg-emerald-50/80 border border-emerald-200"
+              : "bg-red-50/80 border border-red-200"
           }`}
         >
           <div className="flex items-start gap-3">
             {result.passed ? (
-              <CheckCircle2 className="h-8 w-8 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-700 mt-0.5" strokeWidth={1.5} />
             ) : (
-              <XCircle className="h-8 w-8 shrink-0 text-red-600" />
+              <XCircle className="h-6 w-6 shrink-0 text-red-700 mt-0.5" strokeWidth={1.5} />
             )}
             <div>
               <h3
-                className={`text-lg font-bold ${
-                  result.passed ? "text-emerald-900" : "text-red-900"
+                className={`text-base font-medium ${
+                  result.passed ? "text-emerald-950" : "text-red-950"
                 }`}
               >
-                {result.passed
-                  ? "Congratulations! You Passed."
-                  : "Not Passed — Try Again"}
+                {result.passed ? "Assessment passed" : "Not passed — try again"}
               </h3>
               <p
-                className={`mt-0.5 text-sm ${
-                  result.passed ? "text-emerald-700" : "text-red-700"
+                className={`mt-1 text-sm tabular-nums ${
+                  result.passed ? "text-emerald-800" : "text-red-800"
                 }`}
               >
-                You scored <strong>{result.scorePercent}%</strong> (
-                {result.correctCount} of {result.totalQuestions} correct).
-                Passing score is {result.passingScorePercent}%.
+                Score:{" "}
+                <strong className="font-mono font-medium">
+                  {result.scorePercent}%
+                </strong>{" "}
+                ({result.correctCount} of {result.totalQuestions} correct ·{" "}
+                {result.passingScorePercent}% required)
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             {result.passed ? (
               <>
                 <Link
                   href={`/trainings/${assignmentId}/certificate`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white hover:bg-emerald-800"
                 >
-                  <Award className="h-4 w-4" />
-                  View Certificate
+                  <Award className="h-4 w-4" strokeWidth={1.5} />
+                  <span>View certificate</span>
                 </Link>
                 <Link
                   href="/dashboard"
-                  className="inline-flex items-center rounded-lg border border-emerald-300 bg-white px-4 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+                  className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-900/12 bg-white px-4 text-sm font-medium text-[#111827] hover:bg-[#eceff4]"
                 >
-                  Back to Dashboard
+                  My training
                 </Link>
               </>
             ) : result.attemptsRemaining === null ||
@@ -212,12 +213,14 @@ export function QuizRunner({
               <button
                 type="button"
                 onClick={loadQuiz}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 cursor-pointer"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#0369a1] px-4 text-sm font-medium text-white hover:bg-[#075985] cursor-pointer"
               >
-                <RefreshCw className="h-4 w-4" />
-                Retake Quiz
-                {result.attemptsRemaining !== null &&
-                  ` (${result.attemptsRemaining} left)`}
+                <RefreshCw className="h-4 w-4" strokeWidth={1.5} />
+                <span>
+                  Retake quiz
+                  {result.attemptsRemaining !== null &&
+                    ` (${result.attemptsRemaining} left)`}
+                </span>
               </button>
             ) : (
               <span className="text-xs font-medium text-red-700">
@@ -228,9 +231,7 @@ export function QuizRunner({
         </div>
 
         <div className="mt-6 space-y-3">
-          <h4 className="text-sm font-semibold text-slate-700 uppercase tracking-wide">
-            Question Review
-          </h4>
+          <h4 className="text-sm font-medium text-[#111827]">Question review</h4>
           {result.review.map((item, idx) => (
             <div
               key={item.questionId}

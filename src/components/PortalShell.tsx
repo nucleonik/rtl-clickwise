@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 
 const RAW_ORG = process.env.NEXT_PUBLIC_ORG_NAME || "RTL Shield";
-const ORG_NAME = RAW_ORG.replace(/RTL\s*ClickWise/gi, "RTL Shield");
+const ORG_NAME = RAW_ORG.replace(/RTL\s*(ClickWise|Shield)/gi, "RTL Shield");
 
 interface PortalShellProps {
   user: {
@@ -51,17 +51,44 @@ export function PortalShell({ user, children }: PortalShellProps) {
   }
 
   const adminLinks = [
-    { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-    { href: "/admin/trainings", label: "Trainings & MCQs", icon: BookOpen },
-    { href: "/admin/phishing", label: "Phishing Sims", icon: ShieldAlert },
-    { href: "/admin/employees", label: "Employees & Invites", icon: Users },
-    { href: "/admin/reports", label: "Reports & Emails", icon: BarChart3 },
+    {
+      href: "/admin",
+      label: "Overview",
+      shortLabel: "Overview",
+      icon: LayoutDashboard,
+      exact: true,
+    },
+    {
+      href: "/admin/trainings",
+      label: "Trainings & MCQs",
+      shortLabel: "Trainings",
+      icon: BookOpen,
+    },
+    {
+      href: "/admin/phishing",
+      label: "Phishing sims",
+      shortLabel: "Phishing",
+      icon: ShieldAlert,
+    },
+    {
+      href: "/admin/employees",
+      label: "Employees & invites",
+      shortLabel: "People",
+      icon: Users,
+    },
+    {
+      href: "/admin/reports",
+      label: "Reports & email log",
+      shortLabel: "Reports",
+      icon: BarChart3,
+    },
   ];
 
   const employeeLinks = [
     {
       href: "/dashboard",
-      label: "My Dashboard",
+      label: "My training",
+      shortLabel: "Training",
       icon: GraduationCap,
       exact: true,
     },
@@ -69,10 +96,22 @@ export function PortalShell({ user, children }: PortalShellProps) {
 
   const navItems = isAdmin && inAdminArea ? adminLinks : employeeLinks;
 
+  const activeNavItem = navItems.find((item) =>
+    item.exact ? pathname === item.href : pathname.startsWith(item.href)
+  );
+
+  const initials = user.name
+    .split(" ")
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-white border-r border-slate-200">
-      {/* Sidebar Brand Header */}
-      <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
+    <div className="flex h-full flex-col bg-white border-r border-slate-900/8">
+      {/* Brand header — 64px height */}
+      <div className="flex h-16 items-center justify-between border-b border-slate-900/8 px-4">
         <Link
           href={isAdmin ? "/admin" : "/dashboard"}
           onClick={() => setMobileOpen(false)}
@@ -82,15 +121,15 @@ export function PortalShell({ user, children }: PortalShellProps) {
           <img
             src="/logo.png"
             alt="ReliSource"
-            className="h-7 w-auto shrink-0 object-contain"
+            className="h-6 w-auto shrink-0 object-contain"
           />
-          <div className="h-5 w-px bg-slate-200 shrink-0" />
+          <div className="h-5 w-px bg-slate-900/10 shrink-0" />
           <div className="leading-tight truncate">
-            <div className="text-sm font-bold tracking-tight text-slate-900 truncate">
+            <div className="text-[15px] font-semibold text-[#111827] truncate">
               {ORG_NAME}
             </div>
-            <div className="text-[11px] font-medium text-slate-500">
-              {inAdminArea ? "Admin Console" : "Employee Portal"}
+            <div className="text-xs text-[#6b7487]">
+              {inAdminArea ? "Admin console" : "Employee portal"}
             </div>
           </div>
         </Link>
@@ -98,19 +137,19 @@ export function PortalShell({ user, children }: PortalShellProps) {
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="lg:hidden rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
-          aria-label="Close navigation"
+          className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4b5565] hover:bg-[#eceff4] cursor-pointer"
+          aria-label="Close menu"
         >
-          <X className="h-5 w-5" />
+          <X className="h-4 w-4" strokeWidth={1.5} />
         </button>
       </div>
 
-      {/* Navigation Links */}
-      <div className="flex-1 overflow-y-auto px-3 py-5">
-        <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          {inAdminArea ? "Security Console" : "Training Portal"}
+      {/* Navigation rows: 36px height, 4px gap, 24px above / 8px below section label */}
+      <div className="flex-1 overflow-y-auto px-4 pb-4">
+        <div className="mt-6 mb-2 px-2 text-xs font-medium text-[#6b7487]">
+          {inAdminArea ? "Security console" : "Workspace"}
         </div>
-        <nav className="space-y-1">
+        <nav className="space-y-1" aria-label="Main navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = item.exact
@@ -121,121 +160,240 @@ export function PortalShell({ user, children }: PortalShellProps) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium whitespace-nowrap transition ${
+                className={`relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm whitespace-nowrap ${
                   active
-                    ? "bg-blue-50 text-blue-700 font-semibold shadow-2xs"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-[#eceff4] text-[#111827] font-medium"
+                    : "text-[#4b5565] hover:bg-[#f5f7fa] hover:text-[#111827]"
                 }`}
               >
-                <Icon
-                  className={`h-4 w-4 shrink-0 ${
-                    active ? "text-blue-600" : "text-slate-400"
-                  }`}
-                />
-                <span>{item.label}</span>
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-[#0369a1]"
+                  />
+                )}
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                  <Icon
+                    className={`h-4 w-4 ${
+                      active ? "text-[#0369a1]" : "text-[#6b7487]"
+                    }`}
+                    strokeWidth={1.5}
+                  />
+                </span>
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}
         </nav>
+
+        {/* Mobile drawer account switcher + sign out so narrow screens stay clean */}
+        <div className="mt-6 border-t border-slate-900/8 pt-4 lg:hidden space-y-2">
+          {isAdmin && (
+            <Link
+              href={inAdminArea ? "/dashboard" : "/admin"}
+              onClick={() => setMobileOpen(false)}
+              className="flex h-10 w-full items-center gap-2.5 rounded-lg border border-slate-900/10 bg-[#f5f7fa] px-3 text-sm font-medium text-[#111827] hover:bg-[#eceff4]"
+            >
+              <ArrowLeftRight className="h-4 w-4 text-[#0369a1]" strokeWidth={1.5} />
+              <span>
+                {inAdminArea ? "Switch to employee view" : "Switch to admin console"}
+              </span>
+            </Link>
+          )}
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={handleLogout}
+            className="flex h-10 w-full items-center gap-2.5 rounded-lg border border-slate-900/10 bg-white px-3 text-sm font-medium text-[#4b5565] hover:bg-red-50 hover:text-red-700 hover:border-red-200 disabled:opacity-60 cursor-pointer"
+          >
+            {signingOut ? (
+              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+            ) : (
+              <LogOut className="h-4 w-4" strokeWidth={1.5} />
+            )}
+            <span>{signingOut ? "Signing out" : "Sign out"}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Subtle Sidebar Footer */}
-      <div className="border-t border-slate-100 px-5 py-3.5 text-[11px] text-slate-400">
-        {ORG_NAME} · Security Awareness
+      {/* User account footer */}
+      <div className="border-t border-slate-900/8 p-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eceff4] font-mono text-xs font-medium text-[#111827]">
+            {initials || "U"}
+          </div>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-sm font-medium text-[#111827]">
+              {user.name}
+            </div>
+            <div className="truncate text-xs text-[#6b7487]">
+              {user.department || (isAdmin ? "Administrator" : "Employee")}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Desktop Fixed Left Sidebar */}
+    <div className="min-h-screen bg-[#f5f7fa]">
+      {/* Desktop fixed sidebar (256px) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block no-print">
         {sidebarContent}
       </aside>
 
-      {/* Mobile Slide-Over Sidebar */}
+      {/* Mobile slide-over drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden no-print">
           <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#111827]/40 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full shadow-2xl">
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full shadow-lg animate-sheet-in">
             {sidebarContent}
           </aside>
         </div>
       )}
 
-      {/* Main Column */}
+      {/* Main content column */}
       <div className="flex min-h-screen flex-col lg:pl-64">
-        {/* Clean Minimal Top Bar (only mobile menu, Employee View switcher, user, Sign Out) */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 sm:px-6 backdrop-blur no-print">
-          <div className="flex items-center gap-3">
+        {/* Quiet top bar: 56px mobile, 64px desktop */}
+        <header className="sticky top-0 z-20 flex h-14 lg:h-16 items-center justify-between gap-3 border-b border-slate-900/8 bg-white/95 px-4 sm:px-6 lg:px-8 backdrop-blur-xs no-print">
+          {/* Left: mobile menu + brand, desktop current section context */}
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 cursor-pointer"
-              aria-label="Open navigation menu"
+              className="lg:hidden inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-900/10 bg-white text-[#4b5565] hover:bg-[#eceff4] cursor-pointer"
+              aria-label="Open menu"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" strokeWidth={1.5} />
             </button>
+
             <Link
               href={isAdmin ? "/admin" : "/dashboard"}
-              className="flex lg:hidden items-center gap-2"
+              className="flex lg:hidden items-center gap-2 min-w-0"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/logo.png"
                 alt="ReliSource"
-                className="h-6 w-auto object-contain"
+                className="h-5 w-auto shrink-0 object-contain"
               />
-              <span className="text-sm font-bold text-slate-900">
+              <span className="truncate text-sm font-semibold text-[#111827]">
                 {ORG_NAME}
               </span>
             </Link>
+
+            <div className="hidden lg:flex items-center gap-2 text-sm text-[#4b5565]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#0369a1]" />
+              <span className="font-medium text-[#111827]">
+                {activeNavItem?.label || (inAdminArea ? "Admin console" : "My training")}
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          {/* Right: uncluttered controls */}
+          <div className="flex items-center gap-2 shrink-0">
             {isAdmin && (
               <Link
                 href={inAdminArea ? "/dashboard" : "/admin"}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 sm:px-3 text-xs font-medium text-[#111827] hover:bg-[#eceff4] whitespace-nowrap"
+                title={inAdminArea ? "Switch to employee view" : "Switch to admin console"}
               >
-                <ArrowLeftRight className="h-3.5 w-3.5 text-blue-600" />
-                {inAdminArea ? "Employee View" : "Admin Console"}
+                <ArrowLeftRight className="h-3.5 w-3.5 text-[#0369a1]" strokeWidth={1.5} />
+                <span className="hidden sm:inline">
+                  {inAdminArea ? "Employee view" : "Admin console"}
+                </span>
+                <span className="sm:hidden">
+                  {inAdminArea ? "Employee" : "Admin"}
+                </span>
               </Link>
             )}
-
-            <div className="hidden sm:block text-right leading-tight border-l border-slate-200 pl-3">
-              <div className="text-xs font-semibold text-slate-900 whitespace-nowrap">
-                {user.name}
-              </div>
-              <div className="text-[11px] text-slate-500 whitespace-nowrap">
-                {user.department || user.role}
-              </div>
-            </div>
 
             <button
               type="button"
               disabled={signingOut}
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200 disabled:opacity-60 whitespace-nowrap transition cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 sm:px-3 text-xs font-medium text-[#4b5565] hover:bg-[#eceff4] hover:text-[#111827] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+              aria-label="Sign out"
             >
               {signingOut ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
               ) : (
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} />
               )}
-              {signingOut ? "Signing Out..." : "Sign Out"}
+              <span className="hidden sm:inline">
+                {signingOut ? "Signing out" : "Sign out"}
+              </span>
             </button>
           </div>
         </header>
 
-        {/* Page Content */}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 lg:px-8 py-8">
+        {/* Fluid content container with extra bottom clearance for mobile bottom nav */}
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:py-8">
           {children}
         </main>
       </div>
+
+      {/* Mobile bottom tab bar (thumb-reachable navigation on phones/tablets) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-slate-900/10 bg-white/95 backdrop-blur-xs lg:hidden no-print pb-[env(safe-area-inset-bottom)]"
+      >
+        <div
+          className={`mx-auto grid h-16 max-w-lg ${
+            navItems.length === 5 ? "grid-cols-5" : "grid-cols-2"
+          }`}
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = item.exact
+              ? pathname === item.href
+              : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`relative flex flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium ${
+                  active ? "text-[#0369a1]" : "text-[#6b7487]"
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 left-3 right-3 h-0.5 rounded-full bg-[#0369a1]"
+                  />
+                )}
+                <Icon className="h-4 w-4" strokeWidth={active ? 1.8 : 1.5} />
+                <span className="truncate max-w-full">{item.shortLabel}</span>
+              </Link>
+            );
+          })}
+
+          {/* On employee view for admins, give a second bottom tab back to Admin; for non-admins show Sign out */}
+          {navItems.length === 1 &&
+            (isAdmin ? (
+              <Link
+                href="/admin"
+                className="flex flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium text-[#6b7487]"
+              >
+                <ArrowLeftRight className="h-4 w-4" strokeWidth={1.5} />
+                <span>Admin</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={signingOut}
+                className="flex flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium text-[#6b7487] cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" strokeWidth={1.5} />
+                <span>Sign out</span>
+              </button>
+            ))}
+        </div>
+      </nav>
     </div>
   );
 }

@@ -1,16 +1,5 @@
 import Link from "next/link";
-import {
-  Users,
-  MailPlus,
-  CheckCircle2,
-  AlertTriangle,
-  TrendingUp,
-  PlusCircle,
-  BookOpen,
-  ArrowRight,
-  ShieldAlert,
-  Gauge,
-} from "lucide-react";
+import { MailPlus, PlusCircle, ArrowRight } from "lucide-react";
 import {
   listAssignments,
   listInvitations,
@@ -23,22 +12,28 @@ import { formatDate, isOverdue } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-function riskBadgeClass(level: RiskLevel): string {
-  if (level === "HIGH") return "bg-red-100 text-red-700";
-  if (level === "MEDIUM") return "bg-amber-100 text-amber-800";
-  return "bg-emerald-100 text-emerald-800";
+function riskDotClass(level: RiskLevel): string {
+  if (level === "HIGH") return "bg-red-600";
+  if (level === "MEDIUM") return "bg-amber-600";
+  return "bg-emerald-600";
+}
+
+function riskTextClass(level: RiskLevel): string {
+  if (level === "HIGH") return "text-red-700";
+  if (level === "MEDIUM") return "text-amber-700";
+  return "text-emerald-700";
 }
 
 function riskBarClass(level: RiskLevel): string {
-  if (level === "HIGH") return "bg-red-500";
+  if (level === "HIGH") return "bg-red-600";
   if (level === "MEDIUM") return "bg-amber-500";
-  return "bg-emerald-500";
+  return "bg-emerald-600";
 }
 
 function riskLabel(level: RiskLevel): string {
-  if (level === "HIGH") return "High Risk";
-  if (level === "MEDIUM") return "Medium Risk";
-  return "Low Risk";
+  if (level === "HIGH") return "High risk";
+  if (level === "MEDIUM") return "Medium risk";
+  return "Low risk";
 }
 
 export default async function AdminOverviewPage() {
@@ -117,69 +112,67 @@ export default async function AdminOverviewPage() {
     .filter((a) => a.user && a.training);
 
   return (
-    <div className="space-y-8">
-      {/* Header + Quick Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 sm:space-y-8">
+      {/* Page header + responsive action bar */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Security Awareness Overview
+          <h1 className="text-2xl sm:text-[28px] font-medium tracking-[-0.01em] text-[#111827] leading-tight">
+            Security awareness overview
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Executive risk scoring, training compliance, quiz performance, and
-            simulated phishing readiness.
+          <p className="mt-1 text-sm text-[#4b5565]">
+            Organization risk score, module completion, quiz performance, and phishing readiness
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
           <Link
             href="/admin/employees"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-900/12 bg-white px-3.5 text-sm font-medium text-[#111827] hover:bg-[#eceff4]"
           >
-            <MailPlus className="h-4 w-4 text-blue-600" />
-            Invite Employees
+            <MailPlus className="h-4 w-4 text-[#4b5565]" strokeWidth={1.5} />
+            <span>Invite staff</span>
           </Link>
           <Link
             href="/admin/trainings/new"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0369a1] px-4 text-sm font-medium text-white hover:bg-[#075985]"
           >
-            <PlusCircle className="h-4 w-4" />
-            New Training Module
+            <PlusCircle className="h-4 w-4" strokeWidth={1.5} />
+            <span>New module</span>
           </Link>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
-        {/* Executive Org Risk Score KPI */}
-        <div
-          className={`rounded-2xl border bg-white p-5 shadow-sm sm:col-span-2 lg:col-span-2 ${
-            riskSummary.orgRiskLevel === "HIGH"
-              ? "border-red-200"
-              : riskSummary.orgRiskLevel === "MEDIUM"
-              ? "border-amber-200"
-              : "border-emerald-200"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-500">
-              Organization Risk Score
-            </span>
-            <Gauge className="h-4 w-4 text-slate-600" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="text-3xl font-extrabold text-slate-900">
-              {riskSummary.orgRiskScore}
-              <span className="text-sm font-medium text-slate-400"> / 100</span>
+      {/* KPI strip: asymmetric focus on Organization risk score + 4 compact numeric stats */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-6">
+        <div className="col-span-2 rounded-xl border border-slate-900/10 bg-white p-5 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#6b7487]">
+              Organization risk score
             </span>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${riskBadgeClass(
+              className={`inline-flex items-center gap-1.5 text-xs font-medium ${riskTextClass(
                 riskSummary.orgRiskLevel
               )}`}
             >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${riskDotClass(
+                  riskSummary.orgRiskLevel
+                )}`}
+              />
               {riskLabel(riskSummary.orgRiskLevel)}
             </span>
           </div>
-          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="font-mono text-3xl font-medium tabular-nums text-[#111827] leading-none">
+              {riskSummary.orgRiskScore}
+            </span>
+            <span className="font-mono text-sm tabular-nums text-[#6b7487]">
+              / 100
+            </span>
+          </div>
+
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#eceff4]">
             <div
               className={`h-full rounded-full ${riskBarClass(
                 riskSummary.orgRiskLevel
@@ -187,257 +180,336 @@ export default async function AdminOverviewPage() {
               style={{ width: `${Math.max(4, riskSummary.orgRiskScore)}%` }}
             />
           </div>
-          <p className="mt-2 text-xs text-slate-500">
+
+          <p className="mt-2.5 text-xs text-[#6b7487]">
             {riskSummary.highRiskCount > 0 ? (
-              <span className="font-semibold text-red-600">
-                {riskSummary.highRiskCount} high-risk employee(s) need attention
+              <span className="font-medium text-red-700">
+                {riskSummary.highRiskCount} high-risk employee
+                {riskSummary.highRiskCount === 1 ? "" : "s"} need follow-up
               </span>
             ) : (
-              "Based on phishing clicks, overdue trainings & failed quizzes"
+              "Weighted from phishing clicks, overdue modules, and failed quizzes"
             )}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-500">
-              Active Staff
-            </span>
-            <Users className="h-4 w-4 text-blue-600" />
-          </div>
-          <div className="mt-2 text-3xl font-bold text-slate-900">
+        <div className="rounded-xl border border-slate-900/8 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="text-xs font-medium text-[#6b7487]">Active staff</div>
+          <div className="mt-2.5 font-mono text-2xl sm:text-3xl font-medium tabular-nums text-[#111827] leading-none">
             {activeEmployees}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            {pendingInvitesCount} pending invite(s)
+          <p className="mt-2.5 text-xs text-[#6b7487] tabular-nums">
+            {pendingInvitesCount} pending invite
+            {pendingInvitesCount === 1 ? "" : "s"}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-500">
-              Completion
-            </span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          </div>
-          <div className="mt-2 text-3xl font-bold text-slate-900">
+        <div className="rounded-xl border border-slate-900/8 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="text-xs font-medium text-[#6b7487]">Completion</div>
+          <div className="mt-2.5 font-mono text-2xl sm:text-3xl font-medium tabular-nums text-[#111827] leading-none">
             {overallCompletionRate}%
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            {completedAssignments} / {totalAssignments} done
+          <p className="mt-2.5 text-xs text-[#6b7487] tabular-nums">
+            {completedAssignments} of {totalAssignments} assigned
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-500">
-              Overdue
-            </span>
-            <AlertTriangle className="h-4 w-4 text-red-500" />
-          </div>
+        <div className="rounded-xl border border-slate-900/8 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="text-xs font-medium text-[#6b7487]">Overdue</div>
           <div
-            className={`mt-2 text-3xl font-bold ${
-              overdueAssignments > 0 ? "text-red-600" : "text-slate-900"
+            className={`mt-2.5 font-mono text-2xl sm:text-3xl font-medium tabular-nums leading-none ${
+              overdueAssignments > 0 ? "text-red-700" : "text-[#111827]"
             }`}
           >
             {overdueAssignments}
           </div>
-          <p className="mt-1 text-xs text-slate-500">Past due incomplete</p>
+          <p className="mt-2.5 text-xs text-[#6b7487]">Past due incomplete</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-500">
-              Avg Quiz
-            </span>
-            <TrendingUp className="h-4 w-4 text-indigo-600" />
-          </div>
-          <div className="mt-2 text-3xl font-bold text-slate-900">
+        <div className="rounded-xl border border-slate-900/8 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="text-xs font-medium text-[#6b7487]">Average quiz</div>
+          <div className="mt-2.5 font-mono text-2xl sm:text-3xl font-medium tabular-nums text-[#111827] leading-none">
             {avgQuizScore !== null ? `${avgQuizScore}%` : "—"}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-2.5 text-xs text-[#6b7487] tabular-nums">
             {trainings.filter((t) => t.status === "PUBLISHED").length} published
-            module(s)
+            module
+            {trainings.filter((t) => t.status === "PUBLISHED").length === 1
+              ? ""
+              : "s"}
           </p>
         </div>
       </div>
 
-      {/* Main Grid: Employee Risk Watchlist + Department Risk & Compliance */}
+      {/* Main Grid: Employee Risk Watchlist + Department Risk */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Employee Risk Score Breakdown */}
-        <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
+        {/* Employee Risk Scores */}
+        <section className="lg:col-span-2 rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs">
+          <div className="flex items-start justify-between gap-3 mb-5">
             <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-blue-600" />
-                Employee Risk Scores (0–100)
+              <h2 className="text-base font-medium text-[#111827]">
+                Employee risk scores
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Ranked highest to lowest from phishing clicks, overdue modules,
-                and failed quizzes.
+              <p className="mt-0.5 text-xs text-[#6b7487]">
+                Ranked highest to lowest across phishing clicks, overdue modules, and quiz attempts
               </p>
             </div>
             <Link
               href="/admin/employees"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#0369a1] hover:text-[#075985]"
             >
-              All Employees
-              <ArrowRight className="h-3.5 w-3.5" />
+              All staff
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
             </Link>
           </div>
 
           {riskSummary.employeeRisks.length === 0 ? (
-            <p className="text-sm text-slate-500 py-6 text-center">
-              No active employees yet. Invite employees to track security risk
-              scores.
+            <p className="py-8 text-center text-sm text-[#6b7487]">
+              No active employees yet. Invite staff to start tracking risk scores.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="pb-2.5 font-semibold">Employee</th>
-                    <th className="pb-2.5 font-semibold">Risk Score</th>
-                    <th className="pb-2.5 font-semibold text-center">
-                      Phish Clicks
-                    </th>
-                    <th className="pb-2.5 font-semibold text-center">
-                      Overdue
-                    </th>
-                    <th className="pb-2.5 font-semibold text-center">
-                      Failed Quizzes
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {riskSummary.employeeRisks.slice(0, 8).map((emp) => (
-                    <tr key={emp.userId} className="hover:bg-slate-50/70">
-                      <td className="py-3">
-                        <div className="font-semibold text-slate-900">
+            <>
+              {/* Mobile card list (zero horizontal scroll) */}
+              <div className="space-y-3 md:hidden">
+                {riskSummary.employeeRisks.slice(0, 8).map((emp) => (
+                  <div
+                    key={emp.userId}
+                    className="rounded-lg border border-slate-900/8 bg-[#f5f7fa]/70 p-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium text-[#111827]">
                           {emp.name}
                         </div>
-                        <div className="text-xs text-slate-500">
+                        <div className="truncate text-xs text-[#6b7487]">
                           {emp.department} · {emp.email}
                         </div>
-                      </td>
-                      <td className="py-3">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${riskBadgeClass(
-                              emp.level
-                            )}`}
-                          >
-                            {emp.score} · {riskLabel(emp.level)}
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 w-28 overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className={`h-full rounded-full ${riskBarClass(
-                              emp.level
-                            )}`}
-                            style={{ width: `${Math.max(4, emp.score)}%` }}
-                          />
-                        </div>
-                      </td>
-                      <td className="py-3 text-center">
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1.5 font-mono text-xs font-medium tabular-nums ${riskTextClass(
+                          emp.level
+                        )}`}
+                      >
                         <span
-                          className={`text-xs font-semibold ${
+                          className={`h-1.5 w-1.5 rounded-full ${riskDotClass(
+                            emp.level
+                          )}`}
+                        />
+                        {emp.score}/100
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-900/8">
+                      <div
+                        className={`h-full rounded-full ${riskBarClass(
+                          emp.level
+                        )}`}
+                        style={{ width: `${Math.max(4, emp.score)}%` }}
+                      />
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-900/8 pt-2.5 text-xs">
+                      <div>
+                        <span className="block text-[#6b7487]">Phish clicks</span>
+                        <span
+                          className={`font-mono font-medium tabular-nums ${
                             emp.phishingClicks > 0
-                              ? "text-red-600"
-                              : "text-slate-400"
+                              ? "text-red-700"
+                              : "text-[#4b5565]"
                           }`}
                         >
                           {emp.phishingClicks}
                         </span>
-                      </td>
-                      <td className="py-3 text-center">
+                      </div>
+                      <div>
+                        <span className="block text-[#6b7487]">Overdue</span>
                         <span
-                          className={`text-xs font-semibold ${
+                          className={`font-mono font-medium tabular-nums ${
                             emp.overdueTrainings > 0
                               ? "text-amber-700"
-                              : "text-slate-400"
+                              : "text-[#4b5565]"
                           }`}
                         >
                           {emp.overdueTrainings}
                         </span>
-                      </td>
-                      <td className="py-3 text-center">
+                      </div>
+                      <div>
+                        <span className="block text-[#6b7487]">Failed quizzes</span>
                         <span
-                          className={`text-xs font-semibold ${
+                          className={`font-mono font-medium tabular-nums ${
                             emp.failedQuizAttempts > 0
                               ? "text-amber-700"
-                              : "text-slate-400"
+                              : "text-[#4b5565]"
                           }`}
                         >
                           {emp.failedQuizAttempts}
                         </span>
-                      </td>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-900/8 text-xs font-medium text-[#6b7487]">
+                    <tr>
+                      <th className="pb-2.5 pr-4 font-medium">Employee</th>
+                      <th className="pb-2.5 pr-4 font-medium">Risk score</th>
+                      <th className="pb-2.5 px-3 font-medium text-right">
+                        Phish clicks
+                      </th>
+                      <th className="pb-2.5 px-3 font-medium text-right">
+                        Overdue
+                      </th>
+                      <th className="pb-2.5 pl-3 font-medium text-right">
+                        Failed quizzes
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-900/6">
+                    {riskSummary.employeeRisks.slice(0, 8).map((emp) => (
+                      <tr key={emp.userId} className="hover:bg-[#f5f7fa]/70">
+                        <td className="py-3 pr-4">
+                          <div className="font-medium text-[#111827]">
+                            {emp.name}
+                          </div>
+                          <div className="text-xs text-[#6b7487]">
+                            {emp.department} · {emp.email}
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${riskDotClass(
+                                emp.level
+                              )}`}
+                            />
+                            <span className="font-mono text-xs font-medium tabular-nums text-[#111827]">
+                              {emp.score}
+                            </span>
+                            <span
+                              className={`text-xs ${riskTextClass(emp.level)}`}
+                            >
+                              {riskLabel(emp.level)}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-1 w-28 overflow-hidden rounded-full bg-[#eceff4]">
+                            <div
+                              className={`h-full rounded-full ${riskBarClass(
+                                emp.level
+                              )}`}
+                              style={{ width: `${Math.max(4, emp.score)}%` }}
+                            />
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-xs tabular-nums">
+                          <span
+                            className={
+                              emp.phishingClicks > 0
+                                ? "font-medium text-red-700"
+                                : "text-[#6b7487]"
+                            }
+                          >
+                            {emp.phishingClicks}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-xs tabular-nums">
+                          <span
+                            className={
+                              emp.overdueTrainings > 0
+                                ? "font-medium text-amber-700"
+                                : "text-[#6b7487]"
+                            }
+                          >
+                            {emp.overdueTrainings}
+                          </span>
+                        </td>
+                        <td className="py-3 pl-3 text-right font-mono text-xs tabular-nums">
+                          <span
+                            className={
+                              emp.failedQuizAttempts > 0
+                                ? "font-medium text-amber-700"
+                                : "text-[#6b7487]"
+                            }
+                          >
+                            {emp.failedQuizAttempts}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
-        </div>
+        </section>
 
         {/* Department Risk & Compliance */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-slate-900">
-              Department Risk &amp; Compliance
+        <section className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs">
+          <div className="flex items-center justify-between gap-2 mb-5">
+            <h2 className="text-base font-medium text-[#111827]">
+              Department compliance
             </h2>
             <Link
               href="/admin/reports"
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+              className="text-xs font-medium text-[#0369a1] hover:text-[#075985]"
             >
-              Full Report
+              Full report
             </Link>
           </div>
 
           {riskSummary.departmentRisks.length === 0 ? (
-            <p className="text-sm text-slate-500 py-6 text-center">
-              Onboard employees to view department risk and compliance metrics.
+            <p className="py-8 text-center text-sm text-[#6b7487]">
+              Onboard employees to view department risk and completion metrics.
             </p>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {riskSummary.departmentRisks.map((d) => (
                 <div
                   key={d.department}
-                  className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5"
+                  className="rounded-lg border border-slate-900/8 bg-[#f5f7fa]/70 p-3.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-bold text-slate-900">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium text-[#111827]">
                         {d.department}
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        {d.employeeCount} staff · {d.phishingClicks} phish
-                        click(s)
+                      <div className="text-xs text-[#6b7487] tabular-nums">
+                        {d.employeeCount} staff · {d.phishingClicks} click
+                        {d.phishingClicks === 1 ? "" : "s"}
                       </div>
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${riskBadgeClass(
+                      className={`inline-flex shrink-0 items-center gap-1.5 font-mono text-xs font-medium tabular-nums ${riskTextClass(
                         d.level
                       )}`}
                     >
-                      Risk {d.avgRiskScore}/100
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${riskDotClass(
+                          d.level
+                        )}`}
+                      />
+                      {d.avgRiskScore}/100
                     </span>
                   </div>
-                  <div className="mt-2.5 flex justify-between text-[11px] font-medium text-slate-600 mb-1">
-                    <span>Training Completion</span>
-                    <span>
+
+                  <div className="mt-3 flex justify-between text-xs text-[#4b5565] mb-1.5">
+                    <span>Training completion</span>
+                    <span className="font-mono tabular-nums">
                       {d.completedAssignments}/{d.totalAssignments} (
                       {d.completionRate}%)
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-900/8">
                     <div
                       className={`h-full rounded-full ${
                         d.completionRate >= 80
-                          ? "bg-emerald-500"
+                          ? "bg-emerald-600"
                           : d.completionRate >= 50
                           ? "bg-amber-500"
-                          : "bg-blue-600"
+                          : "bg-[#0369a1]"
                       }`}
                       style={{ width: `${d.completionRate}%` }}
                     />
@@ -446,32 +518,31 @@ export default async function AdminOverviewPage() {
               ))}
             </div>
           )}
-        </div>
+        </section>
       </div>
 
-      {/* Training Modules Progress + Recent Completions */}
+      {/* Module progress + Recent completions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-slate-600" />
-              Training Module Progress
+        <section className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs">
+          <div className="flex items-center justify-between gap-2 mb-5">
+            <h2 className="text-base font-medium text-[#111827]">
+              Training module progress
             </h2>
             <Link
               href="/admin/trainings"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#0369a1] hover:text-[#075985]"
             >
-              Manage Trainings
-              <ArrowRight className="h-3.5 w-3.5" />
+              Manage modules
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
             </Link>
           </div>
 
           {trainings.length === 0 ? (
-            <p className="text-sm text-slate-500 py-6 text-center">
-              No trainings created yet.
+            <p className="py-8 text-center text-sm text-[#6b7487]">
+              No training modules created yet.
             </p>
           ) : (
-            <div className="space-y-3.5">
+            <div className="space-y-3">
               {trainings.slice(0, 5).map((t) => {
                 const tStats = trainingStatsMap.get(t.id) || {
                   total: 0,
@@ -484,32 +555,33 @@ export default async function AdminOverviewPage() {
                 return (
                   <div
                     key={t.id}
-                    className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5"
+                    className="rounded-lg border border-slate-900/8 bg-[#f5f7fa]/70 p-3.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <Link
                           href={`/admin/trainings/${t.id}/edit`}
-                          className="font-semibold text-sm text-slate-900 hover:text-blue-600 truncate block"
+                          className="block truncate text-sm font-medium text-[#111827] hover:text-[#0369a1]"
                         >
                           {t.title}
                         </Link>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          {t.category} · {t.questions.length} MCQs · {t.status}
+                        <div className="mt-0.5 text-xs text-[#6b7487]">
+                          {t.category} · {t.questions.length} MCQs ·{" "}
+                          {t.status.toLowerCase()}
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-bold text-slate-900">
+                      <div className="shrink-0 text-right font-mono tabular-nums">
+                        <div className="text-sm font-medium text-[#111827]">
                           {pct}%
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-xs text-[#6b7487]">
                           {done}/{total}
                         </div>
                       </div>
                     </div>
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-900/8">
                       <div
-                        className="h-full rounded-full bg-blue-600"
+                        className="h-full rounded-full bg-[#0369a1]"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -518,45 +590,47 @@ export default async function AdminOverviewPage() {
               })}
             </div>
           )}
-        </div>
+        </section>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-slate-900">
-              Recent Training Completions
+        <section className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs">
+          <div className="flex items-center justify-between gap-2 mb-5">
+            <h2 className="text-base font-medium text-[#111827]">
+              Recent completions
             </h2>
             <Link
               href="/admin/reports"
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#0369a1] hover:text-[#075985]"
             >
-              View All Progress →
+              All progress
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
             </Link>
           </div>
 
           {recentCompletions.length === 0 ? (
-            <p className="text-sm text-slate-500 py-6 text-center">
-              No employees have completed a training yet.
+            <p className="py-8 text-center text-sm text-[#6b7487]">
+              No completed training modules yet.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-900/6">
               {recentCompletions.map((c) => (
                 <div
                   key={c.id}
                   className="py-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-900 truncate">
+                    <div className="truncate text-sm font-medium text-[#111827]">
                       {c.user!.name}
                     </div>
-                    <div className="text-xs text-slate-500 truncate">
+                    <div className="truncate text-xs text-[#6b7487]">
                       {c.training!.title}
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                  <div className="shrink-0 text-right">
+                    <div className="inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-emerald-700">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
                       {c.bestScorePercent}%
-                    </span>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
+                    </div>
+                    <div className="mt-0.5 text-xs text-[#6b7487] tabular-nums">
                       {formatDate(c.completedAt)}
                     </div>
                   </div>
@@ -564,7 +638,7 @@ export default async function AdminOverviewPage() {
               ))}
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

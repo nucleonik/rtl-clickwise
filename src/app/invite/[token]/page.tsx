@@ -14,7 +14,7 @@ import {
 import { SecurityLoadingOverlay } from "@/components/SecurityLoadingOverlay";
 
 const RAW_ORG = process.env.NEXT_PUBLIC_ORG_NAME || "RTL Shield";
-const ORG_NAME = RAW_ORG.replace(/RTL\s*ClickWise/gi, "RTL Shield");
+const ORG_NAME = RAW_ORG.replace(/RTL\s*(ClickWise|Shield)/gi, "RTL Shield");
 
 interface InviteInfo {
   email: string;
@@ -100,149 +100,160 @@ export default function AcceptInvitePage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4 py-12">
+    <div className="min-h-screen flex flex-col justify-center bg-[#f5f7fa] px-4 py-8 sm:py-12">
       {submitting && (
         <SecurityLoadingOverlay
           title={
-            phase === "creating"
-              ? "Setting Up Your Account"
-              : "Loading Your Dashboard"
+            phase === "creating" ? "Creating account" : "Loading workspace"
           }
           subtitle={
             phase === "creating"
-              ? "Step 1 of 2 — Creating your RTL Shield profile..."
-              : "Step 2 of 2 — Loading your assigned security trainings..."
+              ? "Step 1 of 2 · Setting up your RTL Shield profile"
+              : "Step 2 of 2 · Loading your assigned modules"
           }
         />
       )}
-      <div className="mx-auto w-full max-w-md">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 inline-flex items-center justify-center rounded-2xl bg-white px-5 py-3 shadow-lg">
+
+      <div className="mx-auto w-full max-w-[420px]">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo.png"
               alt="ReliSource"
-              className="h-10 w-auto object-contain"
+              className="h-8 w-auto object-contain"
             />
+            <div className="h-6 w-px bg-slate-900/12" />
+            <span className="text-lg font-semibold text-[#111827]">
+              {ORG_NAME}
+            </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            {ORG_NAME}
-          </h1>
-          <p className="mt-1 text-sm text-slate-300">
-            Employee Onboarding &amp; Account Setup
+          <p className="mt-2 text-sm text-[#4b5565]">
+            Employee onboarding and account setup
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white p-8 shadow-2xl border border-slate-200">
+        <div className="rounded-2xl border border-slate-900/10 bg-white p-6 sm:p-8 shadow-xs">
           {validating ? (
-            <div className="flex flex-col items-center py-8 text-slate-500">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-              <p className="mt-3 text-sm">Verifying your invitation...</p>
+            <div className="flex flex-col items-center py-8 text-[#6b7487]">
+              <Loader2 className="h-6 w-6 animate-spin text-[#0369a1]" strokeWidth={1.5} />
+              <p className="mt-3 text-sm">Verifying invitation</p>
             </div>
           ) : invalidError ? (
             <div className="text-center py-4">
-              <AlertCircle className="mx-auto h-10 w-10 text-red-500" />
-              <h2 className="mt-3 text-lg font-semibold text-slate-900">
-                Invitation Unavailable
-              </h2>
-              <p className="mt-2 text-sm text-slate-600">{invalidError}</p>
+              <AlertCircle className="mx-auto h-8 w-8 text-red-600" strokeWidth={1.5} />
+              <h1 className="mt-3 text-lg font-medium text-[#111827]">
+                Invitation unavailable
+              </h1>
+              <p className="mt-2 text-sm text-[#4b5565]">{invalidError}</p>
               <Link
                 href="/login"
-                className="mt-6 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                className="mt-6 inline-flex h-10 items-center justify-center rounded-lg bg-[#111827] px-4 text-sm font-medium text-white hover:bg-slate-800"
               >
-                Go to Sign In
+                Go to sign in
               </Link>
             </div>
           ) : (
             <>
-              <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-medium text-emerald-800">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>
-                  Invited as <strong>{invite?.email}</strong>
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-medium text-emerald-800">
+                <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                <span className="truncate">
+                  Invited as <strong className="font-semibold">{invite?.email}</strong>
                 </span>
               </div>
 
-              <h2 className="mt-4 text-lg font-semibold text-slate-900">
-                Create your employee account
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Set your profile details and password to access your security
-                trainings.
+              <h1 className="mt-4 text-lg font-medium text-[#111827]">
+                Create your account
+              </h1>
+              <p className="mt-1 text-sm text-[#6b7487]">
+                Complete your profile to access assigned trainings
               </p>
 
               {submitError && (
-                <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.5} />
                   <span>{submitError}</span>
                 </div>
               )}
 
               <form onSubmit={handleSubmit} className="mt-5 space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700">
-                    Full Name
+                  <label className="block text-sm font-medium text-[#111827]">
+                    Full name
                   </label>
-                  <div className="relative mt-1">
-                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <div className="relative mt-1.5">
+                    <User
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b7487]"
+                      strokeWidth={1.5}
+                    />
                     <input
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="Jane Doe"
-                      className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      placeholder="Full name"
+                      className="h-11 w-full rounded-lg border border-slate-900/15 bg-white pl-10 pr-3 text-sm text-[#111827] focus:border-[#0369a1]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-700">
+                  <label className="block text-sm font-medium text-[#111827]">
                     Department
                   </label>
-                  <div className="relative mt-1">
-                    <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <div className="relative mt-1.5">
+                    <Building2
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b7487]"
+                      strokeWidth={1.5}
+                    />
                     <input
                       type="text"
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
-                      placeholder="Engineering, Finance, HR..."
-                      className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      placeholder="Engineering, Finance, HR"
+                      className="h-11 w-full rounded-lg border border-slate-900/15 bg-white pl-10 pr-3 text-sm text-[#111827] focus:border-[#0369a1]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-700">
-                    Password (min 8 characters)
+                  <label className="block text-sm font-medium text-[#111827]">
+                    Password
                   </label>
-                  <div className="relative mt-1">
-                    <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <div className="relative mt-1.5">
+                    <Lock
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b7487]"
+                      strokeWidth={1.5}
+                    />
                     <input
                       type="password"
                       required
                       minLength={8}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Create a strong password"
-                      className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      placeholder="At least 8 characters"
+                      className="h-11 w-full rounded-lg border border-slate-900/15 bg-white pl-10 pr-3 text-sm text-[#111827] focus:border-[#0369a1]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-700">
-                    Confirm Password
+                  <label className="block text-sm font-medium text-[#111827]">
+                    Confirm password
                   </label>
-                  <div className="relative mt-1">
-                    <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <div className="relative mt-1.5">
+                    <Lock
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b7487]"
+                      strokeWidth={1.5}
+                    />
                     <input
                       type="password"
                       required
                       minLength={8}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Re-enter your password"
-                      className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      placeholder="Re-enter password"
+                      className="h-11 w-full rounded-lg border border-slate-900/15 bg-white pl-10 pr-3 text-sm text-[#111827] focus:border-[#0369a1]"
                     />
                   </div>
                 </div>
@@ -250,9 +261,9 @@ export default function AcceptInvitePage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60 transition cursor-pointer"
+                  className="flex h-11 w-full items-center justify-center rounded-lg bg-[#0369a1] px-4 text-sm font-medium text-white hover:bg-[#075985] disabled:opacity-60 cursor-pointer"
                 >
-                  {submitting ? "Creating account..." : "Complete Registration"}
+                  {submitting ? "Creating account" : "Complete registration"}
                 </button>
               </form>
             </>

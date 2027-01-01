@@ -22,7 +22,8 @@ import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-const ORG_NAME = process.env.NEXT_PUBLIC_ORG_NAME || "RTLShield";
+const RAW_ORG = process.env.NEXT_PUBLIC_ORG_NAME || "RTL Shield";
+const ORG_NAME = RAW_ORG.replace(/RTL\s*(ClickWise|Shield)/gi, "RTL Shield");
 
 export default async function PhishingTeachableMomentPage({
   params,
@@ -34,18 +35,18 @@ export default async function PhishingTeachableMomentPage({
 
   if (!target) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
-        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <ShieldAlert className="mx-auto h-10 w-10 text-amber-500" />
-          <h1 className="mt-3 text-lg font-bold text-slate-900">
-            Link Expired or Invalid
+      <div className="min-h-screen flex items-center justify-center bg-[#f5f7fa] px-4 py-8">
+        <div className="w-full max-w-md rounded-2xl border border-slate-900/10 bg-white p-6 sm:p-8 text-center shadow-xs">
+          <ShieldAlert className="mx-auto h-8 w-8 text-amber-600" strokeWidth={1.5} />
+          <h1 className="mt-3 text-lg font-medium text-[#111827]">
+            Link expired or invalid
           </h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-[#4b5565]">
             This security awareness link is no longer active.
           </p>
           <Link
             href="/login"
-            className="mt-6 inline-block rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            className="mt-6 inline-flex h-10 items-center justify-center rounded-lg bg-[#0369a1] px-5 text-sm font-medium text-white hover:bg-[#075985]"
           >
             Go to {ORG_NAME}
           </Link>
@@ -60,12 +61,10 @@ export default async function PhishingTeachableMomentPage({
   const now = new Date();
   const nowIso = now.toISOString();
 
-  // 1. Record click & open on Firestore
   let remedialAssignmentId = target.remedialAssignmentId;
   let remedialDueDateStr: string | null = null;
   let remedialTrainingTitle = campaign?.remedialTrainingTitle || null;
 
-  // 2. Auto-assign remedial training module configured by Admin (once per click target)
   if (campaign?.remedialTrainingId) {
     const training = await getTrainingById(campaign.remedialTrainingId);
     if (training) {
@@ -85,7 +84,6 @@ export default async function PhishingTeachableMomentPage({
             dueDate: dueIso,
           });
         } else if (existing.status === "COMPLETED") {
-          // Re-open as a required refresher while preserving past attempt history
           await updateAssignment(existing.id, {
             status: "NOT_STARTED",
             dueDate: dueIso,
@@ -137,100 +135,106 @@ export default async function PhishingTeachableMomentPage({
       ? campaign.redFlags
       : [
           "Verify the exact sender email address before trusting urgent requests.",
-          "Hover over links or buttons to check the real destination domain.",
+          "Hover over links or buttons to inspect the real destination domain.",
           "Never enter corporate passwords after following an unexpected email link.",
         ];
 
+  const cleanTitle = (
+    campaign?.teachableTitle || "This was a simulated phishing test"
+  ).replace(/!/g, "");
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4 py-12">
+    <div className="min-h-screen bg-[#f5f7fa] px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-2xl">
-        {/* Brand Header */}
+        {/* Brand header */}
         <div className="mb-6 flex items-center justify-center gap-3">
-          <div className="inline-flex items-center rounded-xl bg-white px-4 py-2 shadow-md">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.png"
-              alt="ReliSource"
-              className="h-8 w-auto object-contain"
-            />
-          </div>
-          <span className="text-lg font-bold text-white tracking-tight">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.png"
+            alt="ReliSource"
+            className="h-7 w-auto object-contain"
+          />
+          <div className="h-5 w-px bg-slate-900/12" />
+          <span className="text-base font-semibold text-[#111827]">
             {ORG_NAME}
           </span>
         </div>
 
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
-          {/* Warning Top Banner */}
-          <div className="bg-amber-50 border-b border-amber-200 px-6 sm:px-8 py-6">
-            <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-white shadow-md">
-                <AlertTriangle className="h-6 w-6" />
+        <div className="overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-xs">
+          {/* Notice header */}
+          <div className="border-b border-amber-200/80 bg-amber-50/70 px-5 sm:px-8 py-6">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                <AlertTriangle className="h-5 w-5" strokeWidth={1.5} />
               </div>
-              <div>
-                <span className="inline-block rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-900">
-                  Simulated Phishing Awareness Test
-                </span>
-                <h1 className="mt-2 text-2xl font-extrabold text-slate-900">
-                  {campaign?.teachableTitle ||
-                    "Oops! That was a Simulated Phishing Test"}
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
+                  Simulated phishing awareness test
+                </div>
+                <h1 className="mt-1.5 text-xl sm:text-2xl font-medium text-[#111827]">
+                  {cleanTitle}
                 </h1>
               </div>
             </div>
           </div>
 
           {/* Body */}
-          <div className="px-6 sm:px-8 py-6 space-y-6">
-            <p className="text-sm leading-relaxed text-slate-700">
-              Hi <strong>{target.employeeName}</strong>,{" "}
+          <div className="px-5 sm:px-8 py-6 space-y-6">
+            <p className="text-sm leading-relaxed text-[#4b5565]">
+              Hi <strong className="font-medium text-[#111827]">{target.employeeName}</strong>,{" "}
               {campaign?.teachableMessage ||
-                "don't worry — no harm was done and no personal data was compromised. This link was part of an authorized security awareness simulation by your organization."}
+                "no harm was done and no personal data was collected. This link was part of an authorized security awareness exercise from your organization."}
             </p>
 
-            {/* Red Flags Checklist */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                Red Flags to Watch For Next Time
+            {/* Red flags checklist */}
+            <div className="rounded-xl border border-slate-900/8 bg-[#f5f7fa] p-4 sm:p-5">
+              <h2 className="text-sm font-medium text-[#111827]">
+                Signs to check next time
               </h2>
               <ul className="mt-3 space-y-2.5">
                 {redFlags.map((flag, i) => (
                   <li
                     key={i}
-                    className="flex items-start gap-2.5 text-sm text-slate-700"
+                    className="flex items-start gap-2.5 text-sm text-[#4b5565]"
                   >
-                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-blue-600" />
+                    <CheckCircle2
+                      className="h-4 w-4 shrink-0 mt-0.5 text-[#0369a1]"
+                      strokeWidth={1.5}
+                    />
                     <span>{flag}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            {/* Auto-Assigned Remedial Training Card */}
+            {/* Remedial training card */}
             {remedialAssignmentId && remedialTrainingTitle ? (
-              <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-                    <BookOpen className="h-5 w-5" />
+              <div className="rounded-xl border border-[#0369a1]/20 bg-[#0369a1]/[0.04] p-4 sm:p-5">
+                <div className="flex flex-col sm:flex-row sm:items-start gap-3.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0369a1] text-white">
+                    <BookOpen className="h-4 w-4" strokeWidth={1.5} />
                   </div>
-                  <div className="flex-1">
-                    <div className="text-xs font-bold uppercase tracking-wide text-blue-700">
-                      Refresher Training Automatically Assigned
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-medium text-[#0369a1]">
+                      Refresher module assigned
                     </div>
-                    <h3 className="mt-1 text-base font-bold text-slate-900">
+                    <h3 className="mt-1 text-base font-medium text-[#111827]">
                       {remedialTrainingTitle}
                     </h3>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Please complete this short video &amp; knowledge check
+                    <p className="mt-1 text-xs text-[#4b5565]">
+                      Complete this short video and knowledge check
                       {remedialDueDateStr
                         ? ` by ${formatDate(remedialDueDateStr)}`
-                        : " as soon as possible"}
+                        : " when convenient"}
                       .
                     </p>
                     <Link
                       href={`/trainings/${remedialAssignmentId}`}
-                      className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 shadow-sm"
+                      className="mt-4 inline-flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#0369a1] px-4 text-sm font-medium text-white hover:bg-[#075985]"
                     >
-                      Start Required Training Now
-                      <ArrowRight className="h-4 w-4" />
+                      Start required training
+                      <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
                     </Link>
                   </div>
                 </div>
@@ -239,10 +243,10 @@ export default async function PhishingTeachableMomentPage({
               <div className="flex justify-end">
                 <Link
                   href="/dashboard"
-                  className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                  className="inline-flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#111827] px-4 text-sm font-medium text-white hover:bg-slate-800"
                 >
-                  Open My {ORG_NAME} Dashboard
-                  <ArrowRight className="h-4 w-4" />
+                  Open {ORG_NAME} dashboard
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
                 </Link>
               </div>
             )}

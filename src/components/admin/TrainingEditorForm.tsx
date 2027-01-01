@@ -284,52 +284,61 @@ export function TrainingEditorForm({
   return (
     <div className="space-y-6">
       {/* Top Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Link
             href="/admin/trainings"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-900/12 bg-white px-3 text-xs font-medium text-[#111827] hover:bg-[#eceff4]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            All Trainings
+            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
+            All trainings
           </Link>
           <span
-            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+            className={`inline-flex items-center gap-1.5 text-xs font-medium ${
               status === "PUBLISHED"
-                ? "bg-emerald-100 text-emerald-800"
+                ? "text-emerald-700"
                 : status === "ARCHIVED"
-                ? "bg-slate-200 text-slate-700"
-                : "bg-amber-100 text-amber-800"
+                ? "text-[#6b7487]"
+                : "text-amber-700"
             }`}
           >
-            {status}
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                status === "PUBLISHED"
+                  ? "bg-emerald-600"
+                  : status === "ARCHIVED"
+                  ? "bg-[#6b7487]"
+                  : "bg-amber-600"
+              }`}
+            />
+            {status.charAt(0) + status.slice(1).toLowerCase()}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
           <button
             type="button"
             disabled={saving}
             onClick={() => saveTraining()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-900/12 bg-white px-3.5 text-sm font-medium text-[#111827] hover:bg-[#eceff4] disabled:opacity-60 cursor-pointer"
           >
             {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
             ) : (
-              <Save className="h-4 w-4" />
+              <Save className="h-4 w-4 text-[#4b5565]" strokeWidth={1.5} />
             )}
-            Save Changes
+            <span>Save draft</span>
           </button>
           <button
             type="button"
             disabled={saving}
             onClick={handleSaveAndPublish}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#0369a1] px-4 text-sm font-medium text-white hover:bg-[#075985] disabled:opacity-60 cursor-pointer"
           >
-            <Send className="h-4 w-4" />
-            {status === "PUBLISHED"
-              ? "Save & Assign / Notify"
-              : "Save, Publish & Notify"}
+            <Send className="h-4 w-4" strokeWidth={1.5} />
+            <span>
+              {status === "PUBLISHED" ? "Save & assign" : "Save & publish"}
+            </span>
           </button>
         </div>
       </div>
@@ -349,14 +358,14 @@ export function TrainingEditorForm({
       )}
 
       {/* Section 1: Training Details & YouTube Video */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+      <div className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">
-            1. Training Details &amp; YouTube Video
+          <h2 className="text-base font-medium text-[#111827]">
+            1. Module details and YouTube video
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Paste any public or <strong>Unlisted</strong> YouTube link (ensure
-            &ldquo;Allow embedding&rdquo; is enabled on YouTube).
+          <p className="text-xs text-[#6b7487] mt-0.5">
+            Paste any public or <strong className="font-medium text-[#4b5565]">Unlisted</strong> YouTube link (ensure
+            &ldquo;Allow embedding&rdquo; is enabled on YouTube)
           </p>
         </div>
 
@@ -580,16 +589,15 @@ export function TrainingEditorForm({
       </div>
 
       {/* Section 2: Interactive MCQ Question & Answer Builder */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-slate-900/8 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              2. MCQ Knowledge Check Builder ({questions.length} Questions)
+            <h2 className="text-base font-medium text-[#111827]">
+              2. MCQ knowledge check ({questions.length} question
+              {questions.length === 1 ? "" : "s"})
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Employees must watch the complete video before these MCQ questions
-              unlock. Select the radio button next to the correct answer for
-              each question.
+            <p className="text-xs text-[#6b7487] mt-0.5">
+              Select the radio button next to the correct answer for each question
             </p>
           </div>
 
@@ -598,10 +606,10 @@ export function TrainingEditorForm({
             onClick={() =>
               setQuestions((prev) => [...prev, createBlankQuestion()])
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+            className="inline-flex h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-[#111827] px-3.5 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer shrink-0"
           >
-            <Plus className="h-4 w-4" />
-            Add MCQ Question
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            <span>Add question</span>
           </button>
         </div>
 
@@ -618,8 +626,8 @@ export function TrainingEditorForm({
                 className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 space-y-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-xs text-white">
+                  <span className="inline-flex items-center gap-2 text-sm font-medium text-[#111827]">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#0369a1] font-mono text-xs text-white tabular-nums">
                       {qIdx + 1}
                     </span>
                     Question {qIdx + 1}
@@ -758,26 +766,26 @@ export function TrainingEditorForm({
           </div>
         )}
 
-        <div className="flex justify-between pt-2">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2">
           <button
             type="button"
             onClick={() =>
               setQuestions((prev) => [...prev, createBlankQuestion()])
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="inline-flex h-10 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-slate-900/12 bg-white px-4 text-sm font-medium text-[#111827] hover:bg-[#eceff4] cursor-pointer"
           >
-            <Plus className="h-4 w-4" />
-            Add Another Question
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            <span>Add question</span>
           </button>
 
           <button
             type="button"
             disabled={saving}
             onClick={handleSaveAndPublish}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+            className="inline-flex h-10 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-[#0369a1] px-5 text-sm font-medium text-white hover:bg-[#075985] disabled:opacity-60 cursor-pointer"
           >
-            <Send className="h-4 w-4" />
-            Save &amp; Publish Training
+            <Send className="h-4 w-4" strokeWidth={1.5} />
+            <span>Save and publish</span>
           </button>
         </div>
       </div>

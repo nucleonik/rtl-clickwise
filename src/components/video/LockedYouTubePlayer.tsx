@@ -412,25 +412,25 @@ export function LockedYouTubePlayer({
       : 0;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 shadow-lg">
+    <div className="overflow-hidden rounded-xl border border-slate-900/12 bg-[#0b0d14] shadow-xs">
       {/* Top compliance status strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 px-4 py-2.5 text-xs text-slate-300 border-b border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#11141c] px-4 py-2.5 text-xs text-slate-300 border-b border-white/8">
         <div className="flex items-center gap-2">
           {videoCompleted ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-medium text-emerald-300">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Video Completed — Knowledge Check Unlocked
+            <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
+              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span>Video completed · quiz unlocked</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-2.5 py-0.5 font-medium text-amber-300">
-              <Lock className="h-3.5 w-3.5" />
-              Guided Playback — Fast-Forward Disabled
+            <span className="inline-flex items-center gap-1.5 font-medium text-amber-300">
+              <Lock className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span>Guided playback · fast-forward disabled</span>
             </span>
           )}
         </div>
-        <div className="text-slate-400">
-          Verified Progress:{" "}
-          <strong className="text-white">
+        <div className="font-mono text-slate-400 tabular-nums">
+          Verified:{" "}
+          <strong className="font-medium text-white">
             {videoCompleted ? 100 : watchedPercent}%
           </strong>
         </div>
@@ -444,55 +444,55 @@ export function LockedYouTubePlayer({
         <div
           onClick={togglePlayPause}
           onContextMenu={(e) => e.preventDefault()}
-          title={isPlaying ? "Click to Pause" : "Click to Play"}
+          title={isPlaying ? "Click to pause" : "Click to play"}
           className="absolute inset-0 z-10 cursor-pointer flex items-center justify-center bg-transparent"
         >
           {!isPlaying && ready && (
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-600/90 text-white shadow-2xl transition hover:scale-105 hover:bg-blue-600">
-              <Play className="h-7 w-7 translate-x-0.5" />
+            <div className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-[#0369a1] text-white shadow-md hover:bg-[#075985]">
+              <Play className="h-6 w-6 sm:h-7 sm:w-7 translate-x-0.5" strokeWidth={1.5} />
             </div>
           )}
         </div>
 
         {/* Notice Toast */}
         {notice && (
-          <div className="absolute top-4 left-1/2 z-20 -translate-x-1/2 flex items-center gap-2 rounded-lg bg-slate-900/95 border border-amber-500/40 px-4 py-2 text-xs font-medium text-amber-200 shadow-xl">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+          <div className="absolute top-3 left-3 right-3 sm:left-1/2 sm:right-auto z-20 sm:-translate-x-1/2 flex items-center gap-2 rounded-lg bg-[#11141c]/95 border border-amber-500/35 px-3.5 py-2 text-xs font-medium text-amber-200 shadow-md">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" strokeWidth={1.5} />
             <span>{notice}</span>
           </div>
         )}
       </div>
 
-      {/* Custom Restricted Control Bar (Play/Pause only + Volume + Read-Only Progress) */}
-      <div className="bg-slate-900 px-4 py-3 text-white">
+      {/* Custom Restricted Control Bar */}
+      <div className="bg-[#11141c] px-4 py-3 text-white">
         {/* Non-interactive read-only progress bar */}
         <div
-          className="mb-3 h-2 w-full overflow-hidden rounded-full bg-slate-700 cursor-not-allowed"
+          className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15 cursor-not-allowed"
           title="Scrubbing forward is disabled"
         >
           <div
-            className="h-full rounded-full bg-blue-500 transition-all duration-300"
+            className="h-full rounded-full bg-[#0284c7]"
             style={{ width: `${videoCompleted ? 100 : currentPercent}%` }}
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={!ready}
               onClick={togglePlayPause}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0369a1] px-4 text-sm font-medium text-white hover:bg-[#075985] disabled:opacity-50 cursor-pointer"
             >
               {isPlaying ? (
                 <>
-                  <Pause className="h-4 w-4" />
-                  Pause
+                  <Pause className="h-4 w-4" strokeWidth={1.5} />
+                  <span>Pause</span>
                 </>
               ) : (
                 <>
-                  <Play className="h-4 w-4" />
-                  {currentTime > 2 ? "Resume" : "Play"}
+                  <Play className="h-4 w-4" strokeWidth={1.5} />
+                  <span>{currentTime > 2 ? "Resume" : "Play"}</span>
                 </>
               )}
             </button>
@@ -502,44 +502,46 @@ export function LockedYouTubePlayer({
                 type="button"
                 disabled={!ready}
                 onClick={handleRewind10}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition cursor-pointer"
+                className="inline-flex h-10 items-center gap-1 rounded-lg bg-white/10 px-3 text-xs font-medium text-slate-200 hover:bg-white/15 cursor-pointer"
                 title="Rewind 10 seconds"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                -10s
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>-10s</span>
               </button>
             )}
 
-            <span className="ml-2 font-mono text-xs text-slate-300">
+            <span className="ml-1 font-mono text-xs text-slate-300 tabular-nums">
               {formatDuration(currentTime)} / {formatDuration(duration)}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={toggleCaptions}
-              className={`rounded-md p-1.5 transition cursor-pointer ${
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg cursor-pointer ${
                 captionsOn
-                  ? "bg-blue-600 text-white"
-                  : "text-slate-300 hover:bg-slate-800"
+                  ? "bg-[#0369a1] text-white"
+                  : "text-slate-300 hover:bg-white/10"
               }`}
-              title="Toggle Closed Captions (if available)"
+              title="Toggle closed captions"
+              aria-label="Toggle closed captions"
             >
-              <Subtitles className="h-4 w-4" />
+              <Subtitles className="h-4 w-4" strokeWidth={1.5} />
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={toggleMute}
-                className="rounded-md p-1.5 text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 cursor-pointer"
                 title={isMuted ? "Unmute" : "Mute"}
+                aria-label={isMuted ? "Unmute" : "Mute"}
               >
                 {isMuted || volume === 0 ? (
-                  <VolumeX className="h-4 w-4" />
+                  <VolumeX className="h-4 w-4" strokeWidth={1.5} />
                 ) : (
-                  <Volume2 className="h-4 w-4" />
+                  <Volume2 className="h-4 w-4" strokeWidth={1.5} />
                 )}
               </button>
               <input
@@ -548,13 +550,13 @@ export function LockedYouTubePlayer({
                 max={100}
                 value={isMuted ? 0 : volume}
                 onChange={(e) => handleVolumeChange(Number(e.target.value))}
-                className="h-1.5 w-20 accent-blue-500 cursor-pointer"
+                className="hidden sm:block h-1.5 w-20 accent-[#0284c7] cursor-pointer"
                 aria-label="Volume"
               />
             </div>
 
-            <span className="hidden sm:inline-block rounded bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-400">
-              1x Speed Locked
+            <span className="hidden sm:inline-block rounded bg-white/8 px-2 py-1 font-mono text-[11px] text-slate-400">
+              1x locked
             </span>
           </div>
         </div>

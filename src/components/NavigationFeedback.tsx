@@ -5,10 +5,9 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
 /**
- * Provides instant (0ms) visual feedback whenever the user clicks any internal
- * navigation link or button:
- *  1. Animated top progress bar
- *  2. Full-page skeleton loader overlay below the navbar until the target route renders
+ * Provides immediate navigation feedback when switching routes:
+ *  1. Slim top progress bar
+ *  2. Subtle skeleton overlay below the top bar while the server renders
  */
 export function NavigationFeedback() {
   const pathname = usePathname();
@@ -18,7 +17,6 @@ export function NavigationFeedback() {
 
   const routeKey = `${pathname}?${searchParams?.toString() || ""}`;
 
-  // Clear loader as soon as Next.js finishes committing the new route
   useEffect(() => {
     setNavigating(false);
     if (safetyTimerRef.current) {
@@ -42,7 +40,7 @@ export function NavigationFeedback() {
       if (!rawHref || rawHref.startsWith("#")) return;
       if (anchor.target && anchor.target !== "_self") return;
       if (anchor.hasAttribute("download")) return;
-      if (rawHref.startsWith("/api/")) return; // e.g., CSV export download
+      if (rawHref.startsWith("/api/")) return;
 
       try {
         const dest = new URL(anchor.href, window.location.origin);
@@ -54,7 +52,6 @@ export function NavigationFeedback() {
 
         setNavigating(true);
 
-        // Safety fallback so overlay can never get stuck if navigation is cancelled
         if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current);
         safetyTimerRef.current = setTimeout(() => {
           setNavigating(false);
@@ -81,59 +78,54 @@ export function NavigationFeedback() {
 
   return (
     <>
-      {/* Sleek animated top progress bar */}
-      <div className="fixed top-0 left-0 right-0 z-[60] h-1 overflow-hidden bg-blue-100 no-print">
-        <div className="h-full w-1/2 rounded-full bg-blue-600 animate-nav-progress" />
+      <div className="fixed top-0 left-0 right-0 z-[60] h-0.5 overflow-hidden bg-[#0369a1]/15 no-print">
+        <div className="h-full w-1/2 bg-[#0369a1] animate-nav-progress" />
       </div>
 
-      {/* Instant skeleton loader overlay (keeps sidebar & top bar visible on desktop) */}
       <div
-        className={`fixed right-0 bottom-0 z-40 bg-slate-50/95 backdrop-blur-[2px] animate-skeleton-fade overflow-hidden no-print ${
+        className={`fixed right-0 bottom-0 z-40 bg-[#f5f7fa]/95 backdrop-blur-[2px] animate-skeleton-fade overflow-hidden no-print ${
           isAuthPage
             ? "top-0 left-0 flex items-center justify-center"
-            : "top-16 left-0 lg:left-64"
+            : "top-14 lg:top-16 left-0 lg:left-64 pb-16 lg:pb-0"
         }`}
         aria-busy="true"
         aria-live="polite"
       >
         {isAuthPage ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-8 py-6 shadow-lg">
-            <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
-            <span className="text-sm font-semibold text-slate-700">
-              Loading page...
-            </span>
+          <div className="flex items-center gap-3 rounded-xl border border-slate-900/10 bg-white px-6 py-4 shadow-xs">
+            <Loader2 className="h-4 w-4 animate-spin text-[#0369a1]" strokeWidth={1.5} />
+            <span className="text-sm font-medium text-[#111827]">Loading</span>
           </div>
         ) : (
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 space-y-6">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
             <div className="flex items-center justify-between gap-4">
-              <div className="space-y-2.5 animate-pulse">
-                <div className="h-7 w-60 rounded-lg bg-slate-200" />
-                <div className="h-4 w-80 max-w-full rounded bg-slate-200/80" />
+              <div className="space-y-2">
+                <div className="h-6 w-52 rounded-lg bg-slate-900/8" />
+                <div className="h-4 w-72 max-w-[70vw] rounded-lg bg-slate-900/5" />
               </div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-700 shadow-xs">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Loading...
+              <div className="inline-flex items-center gap-2 rounded-lg border border-slate-900/10 bg-white px-3 py-1.5 text-xs font-medium text-[#4b5565]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0369a1]" strokeWidth={1.5} />
+                Loading
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 animate-pulse">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-28 rounded-2xl border border-slate-200 bg-white p-5"
+                  className="h-24 rounded-xl border border-slate-900/8 bg-white p-4 sm:p-5"
                 >
-                  <div className="h-3 w-24 rounded bg-slate-200" />
-                  <div className="mt-4 h-8 w-16 rounded bg-slate-200" />
-                  <div className="mt-3 h-3 w-28 rounded bg-slate-100" />
+                  <div className="h-3 w-20 rounded bg-slate-900/8" />
+                  <div className="mt-4 h-7 w-14 rounded bg-slate-900/10" />
                 </div>
               ))}
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 animate-pulse">
-              <div className="h-5 w-48 rounded bg-slate-200" />
-              <div className="h-14 w-full rounded-xl bg-slate-100" />
-              <div className="h-14 w-full rounded-xl bg-slate-100" />
-              <div className="h-14 w-full rounded-xl bg-slate-100" />
+            <div className="rounded-xl border border-slate-900/8 bg-white p-5 space-y-3">
+              <div className="h-4 w-40 rounded bg-slate-900/8" />
+              <div className="h-12 w-full rounded-lg bg-[#eceff4]" />
+              <div className="h-12 w-full rounded-lg bg-[#eceff4]" />
+              <div className="h-12 w-full rounded-lg bg-[#eceff4]" />
             </div>
           </div>
         )}
