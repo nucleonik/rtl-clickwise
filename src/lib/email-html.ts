@@ -1,7 +1,16 @@
 /**
  * Safe rich-text HTML utilities for simulated phishing emails.
- * Supports both rich HTML from RichTextEmailEditor and legacy plain-text campaigns.
+ * Supports rich HTML (including inline images via URL or uploaded CID attachments)
+ * and legacy plain-text campaigns.
  */
+
+export interface EmailInlineAttachment {
+  filename: string;
+  content: Buffer;
+  cid: string;
+  contentType: string;
+  contentDisposition: "inline";
+}
 
 export function escapeHtml(text: string): string {
   return text
@@ -12,7 +21,7 @@ export function escapeHtml(text: string): string {
 }
 
 export function isHtmlContent(content: string): boolean {
-  return /<\s*(p|div|br|strong|b|em|i|u|s|strike|h[1-3]|ul|ol|li|blockquote|hr|span|a|font)\b[^>]*>/i.test(
+  return /<\s*(p|div|br|strong|b|em|i|u|s|strike|h[1-3]|ul|ol|li|blockquote|hr|span|a|font|img)\b[^>]*>/i.test(
     content
   );
 }
@@ -57,6 +66,7 @@ const ALLOWED_TAGS = new Set([
   "span",
   "a",
   "font",
+  "img",
 ]);
 
 const ALLOWED_STYLE_PROPS = new Set([
@@ -73,6 +83,12 @@ const ALLOWED_STYLE_PROPS = new Set([
   "padding",
   "padding-left",
   "border-left",
+  "width",
+  "max-width",
+  "height",
+  "display",
+  "border-radius",
+  "vertical-align",
 ]);
 
 function sanitizeStyleAttribute(rawStyle: string): string {
@@ -83,7 +99,6 @@ function sanitizeStyleAttribute(rawStyle: string): string {
     const prop = part.slice(0, colonIdx).trim().toLowerCase();
     const val = part.slice(colonIdx + 1).trim();
     if (!ALLOWED_STYLE_PROPS.has(prop)) continue;
-    // Block url(), expression(), javascript:, etc.
     if (/url\s*\(|expression\s*\(|javascript:|vbscript:|behavior:/i.test(val)) {
       continue;
     }
@@ -106,15 +121,29 @@ function sanitizeHref(rawHref: string): string | null {
   return null;
 }
 
+const SAFE_DATA_IMAGE_REGEX =
+  /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+
+function sanitizeImageSrc(rawSrc: string): string | null {
+  const trimmed = rawSrc.trim();
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    return trimmed;
+  }
+  // Allow safe raster data URIs (never SVG) up to ~350KB base64
+  if (trimmed.length <= 360_000 && SAFE_DATA_IMAGE_REGEX.test(trimmed)) {
+    return trimmed.replace(/\s+/g, "");
+  }
+  return null;
+}
+
 /**
  * Allowlist HTML sanitizer for email bodies.
  * Strips dangerous elements, scripts, event handlers, and unsafe URLs while
- * preserving clean rich-text email formatting.
+ * preserving clean rich-text email formatting and safe images.
  */
 export function sanitizeEmailHtml(rawHtml: string): string {
   if (!rawHtml) return "";
 
-  // 1. Remove dangerous tags together with their contents
   let cleaned = rawHtml
     .replace(
       /<\s*(script|style|iframe|object|embed|svg|math|form|textarea|select|option|button|head|meta|link)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,
@@ -126,14 +155,13 @@ export function sanitizeEmailHtml(rawHtml: string): string {
     )
     .replace(/<!--[\s\S]*?-->/g, "");
 
-  // 2. Filter remaining tags and attributes against strict allowlist
   cleaned = cleaned.replace(
     /<\s*(\/?)\s*([a-zA-Z0-9]+)([^>]*)>/g,
     (_match, slash: string, rawTag: string, rawAttrs: string) => {
       const tag = rawTag.toLowerCase();
       if (!ALLOWED_TAGS.has(tag)) return "";
       if (slash === "/") {
-        if (tag === "br" || tag === "hr") return "";
+        if (tag === "br" || tag === "hr" || tag === "img") return "";
         return `</${tag}>`;
       }
       if (tag === "br") return "<br>";
@@ -141,6 +169,8 @@ export function sanitizeEmailHtml(rawHtml: string): string {
         return '<hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0;">';
 
       const keptAttrs: string[] = [];
+      let hasSafeImgSrc = false;
+
       const attrRegex =
         /([a-zA-Z0-9-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
       let attrMatch: RegExpExecArray | null;
@@ -160,6 +190,21 @@ export function sanitizeEmailHtml(rawHtml: string): string {
             keptAttrs.push(`href="${safeHref.replace(/"/g, "&quot;")}"`);
             keptAttrs.push('target="_blank" rel="noopener noreferrer"');
           }
+        } else if (attrName === "src" && tag === "img") {
+          const safeSrc = sanitizeImageSrc(attrVal);
+          if (safeSrc) {
+            hasSafeImgSrc = true;
+            keptAttrs.push(`src="${safeSrc.replace(/"/g, "&quot;")}"`);
+          }
+        } else if (attrName === "alt" && tag === "img") {
+          keptAttrs.push(`alt="${escapeHtml(attrVal.slice(0, 200))}"`);
+        } else if (
+          (attrName === "width" || attrName === "height") &&
+          tag === "img"
+        ) {
+          if (/^\d{1,4}(px|%)?$/i.test(attrVal.trim())) {
+            keptAttrs.push(`${attrName}="${attrVal.trim()}"`);
+          }
         } else if (attrName === "color" && tag === "font") {
           if (/^#[0-9a-f]{3,6}$|^[a-z]{3,20}$/i.test(attrVal.trim())) {
             keptAttrs.push(`color="${attrVal.trim()}"`);
@@ -169,6 +214,11 @@ export function sanitizeEmailHtml(rawHtml: string): string {
             keptAttrs.push(`align="${attrVal.trim().toLowerCase()}"`);
           }
         }
+      }
+
+      if (tag === "img") {
+        if (!hasSafeImgSrc) return "";
+        return `<img ${keptAttrs.join(" ")}>`;
       }
 
       return keptAttrs.length > 0
@@ -193,6 +243,9 @@ export function stripHtmlToPlainText(input: string): string {
     .replace(/<\s*\/\s*(p|div|h[1-3]|li|blockquote)\s*>/gi, "\n\n")
     .replace(/<\s*li\b[^>]*>/gi, "• ")
     .replace(/<\s*hr\b[^>]*>/gi, "\n---\n")
+    .replace(/<\s*img\b[^>]*alt="([^"]*)"[^>]*>/gi, (_m, alt: string) =>
+      alt ? `[Image: ${alt}]` : ""
+    )
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -205,9 +258,9 @@ export function stripHtmlToPlainText(input: string): string {
 }
 
 /**
- * Renders the final simulated phishing email (both HTML and plain-text parts)
- * from either rich HTML or legacy plain text.
- * Pass `pixelUrl: null` for in-app preview mode (no tracking pixel emitted).
+ * Renders the final simulated phishing email (HTML, plain-text, and optional
+ * inline CID image attachments for Gmail/Outlook compatibility).
+ * Pass `pixelUrl: null` and `convertDataImagesToCid: false` for in-app previews.
  */
 export function renderSimulatedEmail(params: {
   bodyText: string;
@@ -215,7 +268,8 @@ export function renderSimulatedEmail(params: {
   clickUrl: string;
   linkLabel: string;
   pixelUrl?: string | null;
-}): { html: string; text: string } {
+  convertDataImagesToCid?: boolean;
+}): { html: string; text: string; attachments: EmailInlineAttachment[] } {
   const safeName = escapeHtml(params.employeeName);
   const safeLabel = escapeHtml(params.linkLabel);
   const safeClickUrl = params.clickUrl.replace(/"/g, "&quot;");
@@ -232,7 +286,6 @@ export function renderSimulatedEmail(params: {
     bodyHtml = `${bodyHtml}${buttonHtml}`;
   }
 
-  // Replace employee name placeholder
   bodyHtml = bodyHtml.replace(/\{\{EMPLOYEE_NAME\}\}/g, safeName);
 
   // If {{PHISHING_LINK}} sits on its own paragraph/div line, render as CTA button
@@ -241,10 +294,35 @@ export function renderSimulatedEmail(params: {
     buttonHtml
   );
 
-  // Replace any remaining inline {{PHISHING_LINK}} (including href="{{PHISHING_LINK}}")
+  // Replace any remaining inline {{PHISHING_LINK}}
   bodyHtml = bodyHtml
     .replace(/href="\{\{PHISHING_LINK\}\}"/gi, `href="${safeClickUrl}"`)
     .replace(/\{\{PHISHING_LINK\}\}/g, inlineLinkHtml);
+
+  // Convert uploaded base64 data-URI images into CID inline attachments when
+  // sending over SMTP so Gmail, Outlook, and Apple Mail display them reliably.
+  const attachments: EmailInlineAttachment[] = [];
+  if (params.convertDataImagesToCid && typeof Buffer !== "undefined") {
+    let imgIndex = 0;
+    bodyHtml = bodyHtml.replace(
+      /src="data:image\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+/=]+)"/gi,
+      (_match, rawExt: string, b64: string) => {
+        imgIndex += 1;
+        const ext = rawExt.toLowerCase() === "jpeg" ? "jpg" : rawExt.toLowerCase();
+        const mime =
+          ext === "jpg" ? "image/jpeg" : `image/${ext}`;
+        const cid = `inline-img-${imgIndex}@rtlshield`;
+        attachments.push({
+          filename: `image-${imgIndex}.${ext}`,
+          content: Buffer.from(b64, "base64"),
+          cid,
+          contentType: mime,
+          contentDisposition: "inline",
+        });
+        return `src="cid:${cid}"`;
+      }
+    );
+  }
 
   // Add subtle email-safe default typography spacing on block tags without inline styles
   bodyHtml = bodyHtml
@@ -287,5 +365,5 @@ export function renderSimulatedEmail(params: {
       `${params.linkLabel}: ${params.clickUrl}`
     );
 
-  return { html, text };
+  return { html, text, attachments };
 }

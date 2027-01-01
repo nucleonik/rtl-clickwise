@@ -31,7 +31,7 @@ const launchCampaignSchema = z.object({
   bodyText: z
     .string()
     .trim()
-    .max(40000, "Email body is too long.")
+    .max(500000, "Email body (including embedded images) is too large.")
     .refine(
       (val) => stripHtmlToPlainText(val).length >= 10,
       "Email body must contain at least 10 characters of text."
@@ -222,12 +222,13 @@ export async function POST(request: NextRequest) {
       const token = crypto.randomBytes(16).toString("hex");
       const clickUrl = `${appUrl}/p/${token}`;
       const pixelUrl = `${appUrl}/api/p/o/${token}`;
-      const { html, text } = renderSimulatedEmail({
+      const { html, text, attachments } = renderSimulatedEmail({
         bodyText: sanitizedBodyText,
         employeeName: emp.name,
         clickUrl,
         linkLabel: parsed.data.linkLabel,
         pixelUrl,
+        convertDataImagesToCid: true,
       });
 
       let deliveryStatus: "SENT" | "FAILED" = "SENT";
@@ -243,6 +244,7 @@ export async function POST(request: NextRequest) {
           ),
           html,
           text,
+          attachments: attachments.length > 0 ? attachments : undefined,
         });
         totalSent++;
       } catch (sendErr) {
